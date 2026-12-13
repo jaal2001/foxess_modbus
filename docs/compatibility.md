@@ -19,15 +19,15 @@ Numbers below refer to [upstream issues](https://github.com/nathanmarlor/foxess_
 
 ## Firmware decisions
 
-| Upstream | Finding and decision |
-| --- | --- |
-| #1253 | Transaction, protocol, function and byte count checks exist. The repairer is installed for socket framing before device identification. Require captures from both firmware generations and replay of complete, partial, coalesced and ambiguous frames before adoption. |
-| #1261 | Evidence from an H3-10.0-E does not establish 31127/31129/31131/31133 for every H3. Compare against 31029–31031 and an independent meter before choosing a profile. |
-| #1281 | Depends on H3_193. Defer writable limits and peak shaving until profile and scaling are verified. |
-| #1245 and #1282 | H3 Smart time groups cannot be assumed on older H3. #1282 conflicts and depends on #1253 and #1245. Register 48000 reportedly requires FC16 on Manager 1.95. Do not switch all FC06 writes globally. |
-| #1286 | H3 Pro and P3 Pro reports about zero headroom do not establish that ignoring the limit is safe elsewhere. Leave control logic unchanged. |
-| #1336 | A reported 100000 W default could be a sentinel. Validate reading and writing separately before extending the writable range. |
-| #949 | Draft with an explicit request to wait for rebase. Excluded. |
+| Upstream        | Finding and decision                                                                                                                                                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| #1253           | Transaction, protocol, function and byte count checks exist. The repairer is installed for socket framing before device identification. Require captures from both firmware generations and replay of complete, partial, coalesced and ambiguous frames before adoption. |
+| #1261           | Evidence from an H3-10.0-E does not establish 31127/31129/31131/31133 for every H3. Compare against 31029–31031 and an independent meter before choosing a profile.                                                                                                      |
+| #1281           | Depends on H3_193. Defer writable limits and peak shaving until profile and scaling are verified.                                                                                                                                                                        |
+| #1245 and #1282 | H3 Smart time groups cannot be assumed on older H3. #1282 conflicts and depends on #1253 and #1245. Register 48000 reportedly requires FC16 on Manager 1.95. Do not switch all FC06 writes globally.                                                                     |
+| #1286           | H3 Pro and P3 Pro reports about zero headroom do not establish that ignoring the limit is safe elsewhere. Leave control logic unchanged.                                                                                                                                 |
+| #1336           | A reported 100000 W default could be a sentinel. Validate reading and writing separately before extending the writable range.                                                                                                                                            |
+| #949            | Draft with an explicit request to wait for rebase. Excluded.                                                                                                                                                                                                             |
 
 ## Parallel system evidence
 
