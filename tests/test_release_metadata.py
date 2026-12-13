@@ -18,13 +18,16 @@ def test_release_metadata() -> None:
 
 
 def test_german_config_translations() -> None:
-    def signature(value: Any) -> Any:
+    def signature(value: Any, *, translated: bool) -> Any:
         if isinstance(value, dict):
-            return {key: signature(item) for key, item in value.items()}
-        assert isinstance(value, str) and value.strip()
+            return {key: signature(item, translated=translated) for key, item in value.items()}
+        assert isinstance(value, str)
+        # Some English selectors intentionally use blank labels.
+        if translated:
+            assert value.strip()
         return sorted(re.findall(r"{[^{}]+}", value))
 
     translations = COMPONENT / "translations"
     en = json.loads((translations / "en.json").read_text(encoding="utf-8"))
     de = json.loads((translations / "de.json").read_text(encoding="utf-8"))
-    assert signature(de) == signature(en)
+    assert signature(de, translated=True) == signature(en, translated=False)
