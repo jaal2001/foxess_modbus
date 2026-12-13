@@ -1,0 +1,256 @@
+{
+  "config": {
+    "step": {
+      "select_adapter_type": {
+        "description": "Wie ist dein Wechselrichter verbunden?",
+        "data": {
+          "adapter_type": "Adaptertyp"
+        }
+      },
+      "select_adapter_model": {
+        "description": "Wähle dein Adaptermodell. Dadurch können wir passende Einstellungen verwenden. Falls dein Modell fehlt, wähle „Sonstige“ und teile es uns mit: {discussions_link}.",
+        "data": {
+          "adapter_model": "Adaptermodell"
+        }
+      },
+      "tcp_adapter": {
+        "description": "Richte deinen Adapter gemäß der Anleitung unter {setup_link} ein.",
+        "data": {
+          "protocol": "Protokoll",
+          "protocol_with_recommendation": "Protokoll",
+          "lan_connection_host": "Hostname / IP-Adresse des Wechselrichters",
+          "adapter_host": "Hostname / IP-Adresse des Adapters",
+          "adapter_port": "Adapter-Port",
+          "modbus_slave": "Modbus-Slave-ID des Wechselrichters"
+        },
+        "data_description": {
+          "protocol_with_recommendation": "Für diesen Adapter empfehlen wir {recommended_protocol}. Beachte die oben verlinkte Anleitung.",
+          "modbus_slave": "Diese Einstellung findest du im Wechselrichtermenü unter Einstellungen → Kommunikation."
+        }
+      },
+      "serial_adapter": {
+        "description": "Richte deinen Adapter gemäß der Anleitung unter {setup_link} ein.",
+        "data": {
+          "serial_device": "Serielles USB-Gerät",
+          "modbus_slave": "Modbus-Slave-ID des Wechselrichters"
+        },
+        "data_description": {
+          "modbus_slave": "Diese Einstellung findest du im Wechselrichtermenü unter Einstellungen → Kommunikation."
+        }
+      },
+      "friendly_name": {
+        "description": "Wenn du mehrere Wechselrichter hast, kannst du diesem einen Namen zur Unterscheidung geben. Wenn du nur einen Wechselrichter hast, kannst du das Feld leer lassen!",
+        "data": {
+          "friendly_name": "Anzeigename",
+          "autogenerate_entity_id_prefix": "Präfix aller Entitäts-IDs automatisch aus dem Anzeigenamen erzeugen",
+          "entity_id_prefix": "Präfix der Entitäts-IDs"
+        },
+        "data_description": {
+          "friendly_name": "Wird an alle Entitätsnamen angehängt, z. B. „PV1 Power (Dein Anzeigename)“.",
+          "entity_id_prefix": "Wird allen Entitäts-IDs dieses Wechselrichters vorangestellt."
+        }
+      },
+      "add_another_inverter": {
+        "description": "Einrichtung abgeschlossen. Möchtest du einen weiteren Wechselrichter hinzufügen?",
+        "menu_options": {
+          "energy": "Fertig",
+          "select_adapter_type": "Weiteren Wechselrichter hinzufügen"
+        }
+      },
+      "energy": {
+        "description": "Achtung: Dadurch werden bestehende Einstellungen überschrieben.\nWir empfehlen, die Konfiguration unter {energy_link} zu überprüfen.",
+        "data": {
+          "energy_dashboard": "Energie-Dashboard automatisch konfigurieren"
+        }
+      }
+    },
+    "error": {
+      "already_in_progress": "Die Einrichtung läuft bereits.",
+      "invalid_hostname": "Hostname / IP-Adresse „{hostname}“ ist ungültig. Verwende eine IP-Adresse (z. B. „192.168.0.10“) oder einen Hostnamen (z. B. „mydevice“ / „mydevice.local“).",
+      "duplicate_connection_details": "Du hast bereits einen Wechselrichter mit dieser Adresse eingerichtet.",
+      "duplicate_friendly_name": "Ein anderer Wechselrichter verwendet bereits diesen Anzeigenamen. Bitte wähle einen anderen.",
+      "duplicate_entity_id_prefix": "Bitte gib ein eindeutiges Präfix für die Entitäts-IDs an.",
+      "unable_to_generate_entity_id_prefix": "Es konnte kein eindeutiges Präfix für die Entitäts-IDs erzeugt werden. Bitte gib eines manuell an.",
+      "invalid_entity_id_prefix": "Das Präfix darf nur Kleinbuchstaben, Zahlen und Unterstriche enthalten und weder mit einem Unterstrich beginnen noch enden.",
+      "inverter_model_not_supported": "Das Wechselrichtermodell „{not_supported_model}“ wird nicht unterstützt.",
+      "unable_to_connect_to_adapter": "Keine Verbindung zum Adapter möglich. Prüfe die Adapterkonfiguration (siehe Einrichtungslink oben) und die Verbindungsdaten und versuche es erneut. Details: {error_details}",
+      "unable_to_connect_to_inverter": "Keine Verbindung zum Wechselrichter möglich. Prüfe die Verbindungsdaten und versuche es erneut. Details: {error_details}",
+      "adapter_unable_to_communicate_with_inverter": "Der Adapter konnte keine Verbindung zum Wechselrichter herstellen. Prüfe die Adapterkonfiguration und die Verkabelung (siehe Einrichtungslink oben) und versuche es erneut. Details: {error_details}",
+      "unable_to_communicate_with_inverter": "Fehler bei der Kommunikation mit dem Wechselrichter. Prüfe, ob eine kompatible Firmware-Version installiert ist. Details: {error_details}",
+      "other_adapter_error": "Fehler beim Verbinden mit dem Adapter oder Wechselrichter. Prüfe die Adapterkonfiguration und die Verkabelung (siehe Einrichtungslink oben) und versuche es erneut. Details: {error_details}",
+      "other_inverter_error": "Fehler beim Verbinden mit dem Wechselrichter. Details: {error_details}"
+    },
+    "abort": {
+      "already_configured": "Diese Integration kann nur einmal eingerichtet werden. Öffne „Konfigurieren“, um die Einstellungen zu ändern, oder entferne die Integration und füge sie erneut hinzu."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "menu_options": {
+          "select_inverter": "Vorhandenen Wechselrichter konfigurieren",
+          "add_inverter": "Weiteren Wechselrichter hinzufügen",
+          "remove_inverter": "Wechselrichter entfernen"
+        }
+      },
+      "remove_inverter": {
+        "description": "Wähle den Wechselrichter aus, den du entfernen möchtest. Deine anderen Wechselrichter sind davon nicht betroffen.",
+        "data": {
+          "inverter": "Wechselrichter"
+        }
+      },
+      "remove_inverter_confirm": {
+        "description": "„{inverter}“ entfernen? Er hat {entity_count} Entitäten auf {device_count} Gerät(en). Seine Verbindungs-, Versions- und erweiterten Einstellungen werden gelöscht. Die Integration wird neu geladen, wodurch die anderen Wechselrichter kurzzeitig unterbrochen werden.\n\nWenn du Gerät und Entitäten behältst, kannst du sie später wieder zuordnen, indem du den Wechselrichter mit exakt dem Anzeigenamen „{reattach_name}“ erneut hinzufügst. Verbindungsdaten und Einstellungen musst du erneut eingeben. Aufgezeichnete Verlaufsdaten werden in beiden Fällen nicht gelöscht.",
+        "data": {
+          "confirm": "Ja, diesen Wechselrichter entfernen",
+          "remove_entities": "Auch Gerät und Entitäten dieses Wechselrichters löschen"
+        }
+      },
+      "select_inverter": {
+        "description": "Wähle den zu konfigurierenden Wechselrichter aus.",
+        "data": {
+          "inverter": "Wechselrichter"
+        }
+      },
+      "inverter_options_category": {
+        "menu_options": {
+          "select_adapter_type": "Netzwerkeinstellungen",
+          "version_settings": "Versionseinstellungen",
+          "inverter_advanced_options": "Erweiterte Einstellungen"
+        }
+      },
+      "select_adapter_type": {
+        "description": "Wie ist dein Wechselrichter verbunden?",
+        "data": {
+          "adapter_type": "Adaptertyp"
+        }
+      },
+      "select_adapter_model": {
+        "description": "Wähle dein Adaptermodell. Dadurch können wir passende Einstellungen verwenden. Falls dein Modell fehlt, wähle „Sonstige“ und teile es uns mit: {discussions_link}.",
+        "data": {
+          "adapter_id": "Adaptermodell",
+          "adapter_model": "Adaptermodell"
+        }
+      },
+      "tcp_adapter": {
+        "description": "Richte deinen Adapter gemäß der Anleitung unter {setup_link} ein.",
+        "data": {
+          "protocol": "Protokoll",
+          "protocol_with_recommendation": "Protokoll",
+          "lan_connection_host": "Hostname / IP-Adresse des Wechselrichters",
+          "adapter_host": "Hostname / IP-Adresse des Adapters",
+          "adapter_port": "Adapter-Port",
+          "modbus_slave": "Modbus-Slave-ID des Wechselrichters"
+        },
+        "data_description": {
+          "protocol_with_recommendation": "Für diesen Adapter empfehlen wir {recommended_protocol}. Beachte die oben verlinkte Anleitung.",
+          "modbus_slave": "Diese Einstellung findest du im Wechselrichtermenü unter Einstellungen → Kommunikation."
+        }
+      },
+      "serial_adapter": {
+        "description": "Richte deinen Adapter gemäß der Anleitung unter {setup_link} ein.",
+        "data": {
+          "serial_device": "Serielles USB-Gerät",
+          "modbus_slave": "Modbus-Slave-ID des Wechselrichters"
+        },
+        "data_description": {
+          "modbus_slave": "Diese Einstellung findest du im Wechselrichtermenü unter Einstellungen → Kommunikation."
+        }
+      },
+      "version_settings": {
+        "description": "Versionseinstellungen für „{inverter}“",
+        "data": {
+          "version": "Manager-Version des Wechselrichters"
+        },
+        "data_description": {
+          "version": "Wenn du eine ältere Wechselrichter-Firmware verwendest, kannst du sie gegebenenfalls hier auswählen."
+        }
+      },
+      "inverter_advanced_options": {
+        "description": "Einstellungen für „{inverter}“.",
+        "data": {
+          "round_sensor_values": "Sensorwerte runden",
+          "poll_rate": "Abfrageintervall (Sekunden)",
+          "max_read": "Maximale Registeranzahl pro Abfrage"
+        },
+        "data_description": {
+          "round_sensor_values": "Reduziert die Größe der Home-Assistant-Datenbank durch Runden und Filtern der Sensorwerte.",
+          "poll_rate": "Der Standardwert für deinen Adaptertyp beträgt {default_poll_rate} Sekunden. Leer lassen, um den Standardwert zu verwenden.",
+          "max_read": "Der Standardwert für deinen Adaptertyp beträgt {default_max_read}. Leer lassen, um den Standardwert zu verwenden. Achtung: Prüfe das Debug-Protokoll auf Probleme, wenn du diesen Wert erhöhst!"
+        }
+      },
+      "friendly_name": {
+        "description": "Gib diesem Wechselrichter einen Namen zur Unterscheidung von deinen anderen Wechselrichtern. Beim Bestätigen werden seine Entitäten hinzugefügt und die Integration wird neu geladen.",
+        "data": {
+          "friendly_name": "Anzeigename",
+          "autogenerate_entity_id_prefix": "Präfix aller Entitäts-IDs automatisch aus dem Anzeigenamen erzeugen",
+          "entity_id_prefix": "Präfix der Entitäts-IDs"
+        },
+        "data_description": {
+          "friendly_name": "Wird an alle Entitätsnamen angehängt, z. B. „PV1 Power (Dein Anzeigename)“.",
+          "entity_id_prefix": "Wird allen Entitäts-IDs dieses Wechselrichters vorangestellt."
+        }
+      }
+    },
+    "error": {
+      "confirm_required": "Aktiviere das Kontrollkästchen zur Bestätigung oder schließe diesen Dialog zum Abbrechen.",
+      "duplicate_friendly_name": "Ein anderer Wechselrichter verwendet bereits diesen Anzeigenamen. Bitte wähle einen anderen.",
+      "duplicate_entity_id_prefix": "Bitte gib ein eindeutiges Präfix für die Entitäts-IDs an.",
+      "unable_to_generate_entity_id_prefix": "Es konnte kein eindeutiges Präfix für die Entitäts-IDs erzeugt werden. Bitte gib eines manuell an.",
+      "invalid_entity_id_prefix": "Das Präfix darf nur Kleinbuchstaben, Zahlen und Unterstriche enthalten und weder mit einem Unterstrich beginnen noch enden.",
+      "invalid_hostname": "Hostname / IP-Adresse „{hostname}“ ist ungültig. Verwende eine IP-Adresse (z. B. „192.168.0.10“) oder einen Hostnamen (z. B. „mydevice“ / „mydevice.local“).",
+      "duplicate_connection_details": "Du hast bereits einen Wechselrichter mit dieser Adresse eingerichtet.",
+      "inverter_model_not_supported": "Das Wechselrichtermodell „{not_supported_model}“ wird nicht unterstützt.",
+      "unable_to_connect_to_adapter": "Keine Verbindung zum Adapter möglich. Prüfe die Adapterkonfiguration (siehe Einrichtungslink oben) und die Verbindungsdaten und versuche es erneut. Details: {error_details}",
+      "unable_to_connect_to_inverter": "Keine Verbindung zum Wechselrichter möglich. Prüfe die Verbindungsdaten und versuche es erneut. Details: {error_details}",
+      "adapter_unable_to_communicate_with_inverter": "Der Adapter konnte keine Verbindung zum Wechselrichter herstellen. Prüfe die Adapterkonfiguration und die Verkabelung (siehe Einrichtungslink oben) und versuche es erneut. Details: {error_details}",
+      "unable_to_communicate_with_inverter": "Fehler bei der Kommunikation mit dem Wechselrichter. Prüfe, ob eine kompatible Firmware-Version installiert ist. Details: {error_details}",
+      "other_adapter_error": "Fehler beim Verbinden mit dem Adapter oder Wechselrichter. Prüfe die Adapterkonfiguration und die Verkabelung (siehe Einrichtungslink oben) und versuche es erneut. Details: {error_details}",
+      "other_inverter_error": "Fehler beim Verbinden mit dem Wechselrichter. Details: {error_details}"
+    },
+    "abort": {
+      "cannot_remove_last_inverter": "Du kannst deinen einzigen Wechselrichter nicht entfernen. Entferne stattdessen die Integration."
+    }
+  },
+  "selector": {
+    "inverter_adapter_types": {
+      "options": {
+        "direct": "Direkte LAN-Verbindung",
+        "serial": "USB-zu-RS485-Adapter",
+        "network": "Ethernet-zu-Modbus/RS485-Adapter"
+      }
+    },
+    "network_protocols": {
+      "options": {
+        "tcp": "Modbus TCP",
+        "udp": "Modbus UDP",
+        "rtu_over_tcp": "Modbus RTU über TCP"
+      }
+    },
+    "inverter_adapter_models": {
+      "options": {
+        "dsd_tech_sh_u10": "DSD TECH SH-U10",
+        "runcci_yun_usb_to_rs485_converter": "RUNCCI-YUN USB-zu-RS485-Konverter",
+        "waveshare_usb_to_rs485_b": "Waveshare USB to RS485 (B)",
+        "serial_other": "Sonstige",
+        "elfin_ew11": "Elfin EW11/EW11A",
+        "usr_tcp232_304": "USR-TCP232-304",
+        "usr_tcp232_410s": "USR-TCP232-410s",
+        "usr_w610": "USR-W610",
+        "waveshare_rs485_to_eth_b": "Waveshare Modbus RTU Relay",
+        "ebyte_na111_series": "Ebyte NA111 series (NA111 / -A / -E / -M)",
+        "network_other": "Sonstige"
+      }
+    }
+  },
+  "issues": {
+    "connection_error": {
+      "title": "Verbindungsfehler",
+      "description": "Fehler beim Verbinden mit dem Wechselrichter (Anzeigename: „{friendly_name}“). {error}"
+    },
+    "invalid_ranges": {
+      "title": "Ungültige Register erkannt",
+      "description": "Einige erwartete Register des Wechselrichters (Anzeigename: „{friendly_name}“) können nicht gelesen werden. Details: {ranges}. Weitere Informationen findest du unter dem folgenden Link."
+    }
+  }
+}
