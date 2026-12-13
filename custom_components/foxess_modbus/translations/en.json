@@ -171,12 +171,14 @@
         "data": {
           "round_sensor_values": "Round sensor values",
           "poll_rate": "Poll rate (seconds)",
-          "max_read": "Max read"
+          "max_read": "Max read",
+          "h3_meter": "Use H3 site meter (Manager 1.97)"
         },
         "data_description": {
           "round_sensor_values": "Reduces Home Assistant database size by rounding and filtering sensor values",
           "poll_rate": "The default for your adapter type is {default_poll_rate} seconds. Leave empty to use the default",
-          "max_read": "The default for your adapter type is {default_max_read}. Leave empty to use the default. Warning: Look at the debug log for problems if you increase this!"
+          "max_read": "The default for your adapter type is {default_max_read}. Leave empty to use the default. Warning: Look at the debug log for problems if you increase this!",
+          "h3_meter": "Enable only on the inverter connected to the meter. Manager 1.97 uses the new total and phase registers. Other versions keep the previous phase registers."
         }
       },
       "friendly_name": {
@@ -206,7 +208,8 @@
       "adapter_unable_to_communicate_with_inverter": "The adapter was unable to connect to the inverter. Ensure the adapter is properly configured and is correctly wired to your inverter (see the setup link above), then try again. Details: {error_details}",
       "unable_to_communicate_with_inverter": "Error communicating with your inverter. Ensure that it has a compatible firmware version. Details: {error_details}",
       "other_adapter_error": "Error connecting to your adapter or inverter. Ensure the adapter is properly configured and is correctly wired to your inverter (see the setup link above), then try again. Details: {error_details}",
-      "other_inverter_error": "Error connecting to your inverter. Details: {error_details}"
+      "other_inverter_error": "Error connecting to your inverter. Details: {error_details}",
+      "meter_already_selected": "Disable the meter option on the other inverter first."
     },
     "abort": {
       "cannot_remove_last_inverter": "You can't remove your only inverter. To remove it, delete the integration instead"

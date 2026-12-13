@@ -1,6 +1,10 @@
 # FoxESS Modbus fork
 
-## Unreleased
+## 1.17.2b3
+
+- Adapt [upstream #1261](https://github.com/nathanmarlor/foxess_modbus/pull/1261) by nitramf. Opt in on the metered H3 only. Manager 1.97 uses 31127 for household power and 31129, 31131, 31133 for the existing R/S/T entities. Other versions keep the old phase mapping. No changes to energy counters or write commands.
+
+## 1.17.2b2
 
 - Adapt the TCP response repair from [upstream #1253](https://github.com/nathanmarlor/foxess_modbus/pull/1253) by jrx-code. Validate exception lengths and match short FC06/FC16 acknowledgements against the original request before restoring a missing unit ID. No changes to outgoing commands, RTU framing, register maps or firmware profiles. Hardware testing is pending.
 

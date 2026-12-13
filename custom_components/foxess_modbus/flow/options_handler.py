@@ -10,10 +10,13 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import selector
 
+from ..common.types import InverterModel
 from ..const import ADAPTER_ID
 from ..const import CONFIG_ENTRY_TITLE
 from ..const import DOMAIN
 from ..const import FRIENDLY_NAME
+from ..const import H3_METER
+from ..const import INVERTER_BASE
 from ..const import INVERTER_MODEL
 from ..const import INVERTER_VERSION
 from ..const import INVERTERS
@@ -27,6 +30,7 @@ from ..inverter_profiles import Version
 from ..inverter_profiles import inverter_connection_type_profile_from_config
 from .adapter_flow_segment import AdapterFlowSegment
 from .flow_handler_mixin import FlowHandlerMixin
+from .flow_handler_mixin import ValidationFailedError
 from .inverter_data import InverterData
 
 _LOGGER = logging.getLogger(__name__)
@@ -304,8 +308,20 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
         _, options, combined_config_options = self._config_for_inverter(self._selected_inverter_id)
 
         current_adapter = ADAPTERS[combined_config_options[ADAPTER_ID]]
+        is_h3 = combined_config_options[INVERTER_BASE] == InverterModel.H3
 
         async def body(user_input: dict[str, Any]) -> ConfigFlowResult:
+            if is_h3 and user_input.get(H3_METER):
+                if any(
+                    other.get(H3_METER)
+                    for key, other in self._configured_inverters().items()
+                    if key != self._selected_inverter_id
+                ):
+                    raise ValidationFailedError({H3_METER: "meter_already_selected"})
+                options[H3_METER] = True
+            else:
+                options.pop(H3_METER, None)
+
             poll_rate = user_input.get("poll_rate")
             if poll_rate is not None:
                 options[POLL_RATE] = poll_rate
@@ -327,6 +343,8 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
 
         schema_parts: dict[Any, Any] = {}
 
+        if is_h3:
+            schema_parts[vol.Required(H3_METER, default=options.get(H3_METER, False))] = selector({"boolean": {}})
         schema_parts[vol.Required("round_sensor_values", default=options.get(ROUND_SENSOR_VALUES, False))] = selector(
             {"boolean": {}}
         )

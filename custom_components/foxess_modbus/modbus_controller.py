@@ -658,7 +658,8 @@ class ModbusController(EntityController, UnloadController):
 
     def _notify_update(self, changed_addresses: set[int]) -> None:
         """Notify listeners"""
-        for listener in self._update_listeners:
+        # A firmware-dependent sensor may change its subscription during this callback.
+        for listener in tuple(self._update_listeners):
             listener.update_callback(changed_addresses)
 
     async def _notify_is_connected_changed(self, is_connected: bool) -> None:
