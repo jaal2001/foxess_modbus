@@ -1,5 +1,9 @@
 # FoxESS Modbus fork
 
+## Unreleased
+
+- Adapt the TCP response repair from [upstream #1253](https://github.com/nathanmarlor/foxess_modbus/pull/1253) by jrx-code. Validate exception lengths and match short FC06/FC16 acknowledgements against the original request before restoring a missing unit ID. No changes to outgoing commands, RTU framing, register maps or firmware profiles. Hardware testing is pending.
+
 ## 1.17.2b1
 
 - Add the Marketplace solar and batteries category, include the project license in the release ZIP and check German translations in CI.
