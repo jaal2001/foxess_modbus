@@ -1119,7 +1119,8 @@ async def test_h3_meter_only_on_selected_inverter(hass: HomeAssistant, fake_clie
         await configure(flow, {"next_step_id": "select_inverter"})
         await configure(flow, {"inverter": inverter_id})
         await configure(flow, {"next_step_id": "inverter_advanced_options"})
-        return await configure(flow, {"h3_meter": True, "round_sensor_values": False})
+        final_result: ConfigFlowResult = await configure(flow, {"h3_meter": True, "round_sensor_values": False})
+        return final_result
 
     result = await set_meter(SECOND_INVERTER_ID)
     assert result["type"] is FlowResultType.CREATE_ENTRY
