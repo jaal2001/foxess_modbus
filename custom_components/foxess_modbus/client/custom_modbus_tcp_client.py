@@ -40,7 +40,7 @@ class CustomModbusTcpClient(ModbusTcpClient):
             if isinstance(request, (bytes, bytearray)):
                 self._repairer.expect_packet(bytes(request))
             else:
-                self._repairer.rearm()
+                self._repairer.expect_packet(b"")
         return super().send(request)
 
     def recv(self, size: int | None) -> Any:
@@ -50,6 +50,10 @@ class CustomModbusTcpClient(ModbusTcpClient):
         need = None if size is None else size - len(self._rx_buffer)
         if need is None or need > 0:
             self._rx_buffer += self._recv_raw(need)
+            # pymodbus needs a validated header before it decides how many bytes remain.
+            extra = self._repairer.echo_bytes_needed(self._rx_buffer)
+            if extra:
+                self._rx_buffer += self._recv_raw(extra)
             self._rx_buffer = self._repairer.repair(self._rx_buffer)
         if size is None:
             data, self._rx_buffer = self._rx_buffer, b""

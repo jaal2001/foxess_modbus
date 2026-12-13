@@ -23,6 +23,7 @@ _LOGGER = logging.getLogger(__name__)
 
 _MBAP_LEN = 6  # tid(2) pid(2) length(2); byte 6 is the unit id
 _READ_FUNCTION_CODES = (0x03, 0x04)
+_WRITE_FUNCTION_CODES = (0x06, 0x10)
 
 
 class MissingUnitIdRepairer:
@@ -33,6 +34,7 @@ class MissingUnitIdRepairer:
         self._function_code: int | None = None
         self._transaction_id: int | None = None
         self._register_count: int | None = None
+        self._echo: bytes | None = None
         self._done = False
         self.repaired = 0
         self.passed = 0
@@ -49,24 +51,49 @@ class MissingUnitIdRepairer:
         self._function_code = function_code & 0x7F
         self._transaction_id = transaction_id
         self._register_count = register_count
+        self._echo = None
         self._done = False
 
     def expect_packet(self, packet: bytes) -> None:
         """Set the expectation from an outgoing MBAP request packet."""
-        if len(packet) < _MBAP_LEN + 2:
-            self._unit = None
-            self._function_code = None
+        # Never reuse the previous request when the new packet is incomplete or unsupported.
+        self._unit = None
+        self._function_code = None
+        self._echo = None
+        if len(packet) < 12 or packet[2:4] != b"\x00\x00" or int.from_bytes(packet[4:6], "big") != len(packet) - 6:
             return
-        function_code = packet[_MBAP_LEN + 1]
-        register_count = None
-        if function_code in _READ_FUNCTION_CODES and len(packet) >= _MBAP_LEN + 6:
-            register_count = int.from_bytes(packet[_MBAP_LEN + 4 : _MBAP_LEN + 6], "big")
+        function_code = packet[7]
+        count = int.from_bytes(packet[10:12], "big")
+        if function_code in _READ_FUNCTION_CODES:
+            if len(packet) != 12 or not 1 <= count <= 125:
+                return
+        elif function_code == 0x06:
+            if len(packet) != 12:
+                return
+        elif function_code == 0x10:
+            if not 1 <= count <= 123 or len(packet) != 13 + 2 * count or packet[12] != 2 * count:
+                return
+        else:
+            return
         self.expect(
-            unit=packet[_MBAP_LEN],
+            unit=packet[6],
             function_code=function_code,
-            transaction_id=int.from_bytes(packet[0:2], "big"),
-            register_count=register_count,
+            transaction_id=int.from_bytes(packet[:2], "big"),
+            register_count=count if function_code in _READ_FUNCTION_CODES else None,
         )
+        if function_code in _WRITE_FUNCTION_CODES:
+            # FC06 echoes address and value. FC16 echoes start address and register count.
+            self._echo = packet[8:12]
+
+    def echo_bytes_needed(self, buffer: bytes) -> int:
+        """Only prefetch bytes belonging to a plausible short write confirmation."""
+        if self._done or self._echo is None or not 8 <= len(buffer) < 11:
+            return 0
+        if buffer[6] == self._unit or buffer[6] != self._function_code:
+            return 0
+        if int.from_bytes(buffer[:2], "big") != self._transaction_id or buffer[2:6] != b"\x00\x00\x00\x05":
+            return 0
+        return 11 - len(buffer)
 
     def rearm(self) -> None:
         """Called when the pending request is (re)sent: inspect the next frame again."""
@@ -80,7 +107,7 @@ class MissingUnitIdRepairer:
         """
         if self._done or self._unit is None or self._function_code is None:
             return buffer
-        if len(buffer) <= _MBAP_LEN:
+        if len(buffer) < _MBAP_LEN + 2 or self.echo_bytes_needed(buffer):
             return buffer  # nothing to decide yet
         byte6 = buffer[_MBAP_LEN]
         if byte6 == self._unit:
@@ -88,8 +115,6 @@ class MissingUnitIdRepairer:
             self.passed += 1
             return buffer
         if not self._is_short_answer(buffer):
-            if len(buffer) < _MBAP_LEN + 2 and byte6 == self._function_code:
-                return buffer  # a read FC03/04 answer: wait for the byte count
             # Neither ours nor a recognisable short frame (e.g. another client's answer):
             # leave it to pymodbus, which will reject it as before.
             self._done = True
@@ -118,15 +143,14 @@ class MissingUnitIdRepairer:
         if buffer[2:4] != b"\x00\x00":  # protocol id
             return False
         length = int.from_bytes(buffer[4:6], "big")
-        if length >= 0xFFFF:
+        if self._function_code not in (*_READ_FUNCTION_CODES, *_WRITE_FUNCTION_CODES):
             return False
-        if byte6 == self._function_code and self._function_code in _READ_FUNCTION_CODES:
-            # fc, byte count, data: the length field covers exactly fc + count + data
-            if len(buffer) < _MBAP_LEN + 2:
-                return False
-            byte_count = buffer[_MBAP_LEN + 1]
-            if length != byte_count + 2:
-                return False
-            if self._register_count is not None and byte_count != 2 * self._register_count:
-                return False
-        return True
+        if byte6 == self._function_code | 0x80:
+            # Without the unit ID an exception contains only the function and exception code.
+            return length == 2 and buffer[7] in {1, 2, 3, 4, 5, 6, 8, 10, 11}
+        if self._function_code in _WRITE_FUNCTION_CODES:
+            return length == 5 and self._echo is not None and buffer[7:11] == self._echo
+        byte_count = buffer[7]
+        if length != byte_count + 2 or byte_count % 2 or not 2 <= byte_count <= 250:
+            return False
+        return self._register_count is None or byte_count == 2 * self._register_count

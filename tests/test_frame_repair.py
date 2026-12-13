@@ -52,7 +52,8 @@ def test_short_exception_gets_unit_id() -> None:
 
 
 def test_short_write_echo_gets_unit_id() -> None:
-    r = _repairer(6)
+    r = MissingUnitIdRepairer()
+    r.expect_packet(GOOD_WRITE)
     assert r.repair(SHORT_WRITE) == GOOD_WRITE
 
 
@@ -217,3 +218,42 @@ def test_client_recv_zero_is_not_unbounded(monkeypatch: pytest.MonkeyPatch) -> N
     client, wire = _client(ModbusSocketFramer, GOOD_READ, request, monkeypatch)
     assert client.recv(0) == b""
     assert None not in wire.sizes
+
+
+@pytest.mark.parametrize(
+    ("packet", "answer"),
+    [
+        (GOOD_WRITE, SHORT_WRITE),
+        (bytes.fromhex("0011 0000 000b f7 10 a033 0002 04 000a 000b"), bytes.fromhex("0011 0000 0005 10 a033 0002")),
+    ],
+)
+def test_client_validates_split_echo(packet: bytes, answer: bytes, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, wire = _client(ModbusSocketFramer, answer, packet, monkeypatch)
+    assert client.recv(8) + client.recv(4) == packet[:4] + bytes.fromhex("0006") + packet[6:12]
+    assert wire.sizes == [8, 3]
+
+
+@pytest.mark.parametrize("payload", ["06 a034 000a", "06 a033 000b"])
+def test_split_mismatched_echo_is_untouched(payload: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    answer = bytes.fromhex("0011 0000 0005 " + payload)
+    client, _ = _client(ModbusSocketFramer, answer, GOOD_WRITE, monkeypatch)
+    assert client.recv(8) + client.recv(3) == answer
+
+
+def test_complete_write_echo_requires_no_extra_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    client, wire = _client(ModbusSocketFramer, GOOD_WRITE, GOOD_WRITE, monkeypatch)
+    assert client.recv(8) + client.recv(4) == GOOD_WRITE
+    assert wire.sizes == [8, 4]
+
+
+def test_coalesced_write_does_not_change_the_following_frame() -> None:
+    repairer = MissingUnitIdRepairer()
+    repairer.expect_packet(GOOD_WRITE)
+    assert repairer.repair(SHORT_WRITE + GOOD_READ) == GOOD_WRITE + GOOD_READ
+
+
+def test_exception_header_waits_for_code() -> None:
+    repairer = MissingUnitIdRepairer()
+    repairer.expect_packet(bytes.fromhex("0009 0000 0006 f7 03 a029 0006"))
+    assert repairer.repair(SHORT_EXC[:7]) == SHORT_EXC[:7]
+    assert repairer.repair(SHORT_EXC) == GOOD_EXC
