@@ -1,4 +1,10 @@
-# Site entities — design preview
+# Parallel inverter systems — design preview
+
+This preview covers one explicitly identified parallel group with one master and a shared site meter. Adding several independent inverters to Home Assistant does not enable aggregation. Independent devices retain their existing entities.
+
+The master provides the site meter readings. A slave may repeat a delayed copy over the inter-inverter link. Never sum those copies or silently substitute a slave when the master is offline. Grid and house load remain outside the preview until validated.
+
+A future **Choose master** selector could offer **None** and the configured devices. None would disable aggregation. Selecting a master would still require explicit group membership and verified measurement sources. No selector is implemented yet.
 
 No runtime registration in this draft. No changes to the energy dashboard, existing identifiers or control commands.
 

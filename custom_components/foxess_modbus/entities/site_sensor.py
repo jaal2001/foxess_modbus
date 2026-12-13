@@ -1,5 +1,6 @@
-"""Read-only site sensor preview. No automatic discovery or setup."""
+"""Read-only preview for explicitly configured parallel inverter systems. No automatic discovery or setup."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from math import fsum
 from math import isfinite
@@ -79,6 +80,41 @@ SITE_METRICS = (
 )
 
 
+@dataclass(frozen=True)
+class ParallelGroup:
+    """Explicit inverter configuration IDs for one parallel system."""
+
+    master: str
+    members: frozenset[str]
+    batteries: frozenset[str]
+
+
+def parallel_sources(
+    group: ParallelGroup | None,
+    metric: str,
+    by_inverter: Mapping[str, tuple[SiteSource, ...]],
+) -> tuple[SiteSource, ...]:
+    """Accept only a complete, explicitly verified set for a single parallel group."""
+    if group is None or not group.master or group.master not in group.members or len(group.members) < 2:
+        return ()
+    if not all(group.members) or not group.batteries.issubset(group.members):
+        return ()
+    if metric not in {description.key for description in SITE_METRICS}:
+        return ()
+    required = group.batteries if metric.startswith("battery_") else group.members
+    if not required or set(by_inverter) != required:
+        return ()
+    result: list[SiteSource] = []
+    for inverter in sorted(required):
+        sources = by_inverter[inverter]
+        if not sources or (metric not in {"pv_power", "inverter_power"} and len(sources) != 1):
+            return ()
+        result.extend(sources)
+    if len({source.entity_id for source in result}) != len(result):
+        return ()
+    return tuple(result)
+
+
 class SiteSensor(SensorEntity):
     """Observe an explicit set of source entities without polling Modbus."""
 
@@ -89,8 +125,23 @@ class SiteSensor(SensorEntity):
         self.entity_description = description
         self._sources = sources
         self._attr_unique_id = f"site:{entry_id}:{description.key}"
-        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, f"site:{entry_id}")}, name="FoxESS Site")
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, f"site:{entry_id}")}, name="FoxESS Parallel System")
         self._attr_available = False
+
+    @classmethod
+    def for_parallel_group(
+        cls,
+        entry_id: str,
+        group: ParallelGroup | None,
+        by_metric: Mapping[str, Mapping[str, tuple[SiteSource, ...]]],
+    ) -> list["SiteSensor"]:
+        """Build only metrics whose individual sources have been verified."""
+        sensors = []
+        for description in SITE_METRICS:
+            sources = parallel_sources(group, description.key, by_metric.get(description.key, {}))
+            if sources:
+                sensors.append(cls(entry_id, description, sources))
+        return sensors
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
