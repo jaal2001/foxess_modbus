@@ -61,6 +61,12 @@ For a manual test, back up Home Assistant and disable automatic updates for the 
 
 To add another inverter later, go to Settings > Devices and Services > FoxESS - Modbus > Configure > Add another inverter. If you have more than one inverter, you can remove one from the same menu. Your other inverters and their entities are left unchanged.
 
+### H3 household power (beta)
+
+In **Configure → Configure existing inverter → Advanced settings**, enable **Use H3 site meter (Manager 1.97)** only on the H3 physically connected to the meter. Leave this off on the slave, even if it reports the same total. This option is off by default and limited to one inverter per entry.
+
+With the current H3 profile, the first poll checks Manager register 30018. Only 1.97 selects 31127 for total load and 31129/31131/31133 for R/S/T. Allow a second poll for the new readings. The existing phase IDs are preserved. Other versions keep the old phase mapping. Disable the option to revert. The new load power sensor measures kW. The existing load energy counter remains in kWh. Verify against an independent meter before relying on these readings.
+
 ## Usage
 
 1. Navigate to Settings -> Devices & Services to find:
