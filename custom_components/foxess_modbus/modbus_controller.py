@@ -382,6 +382,9 @@ class ModbusController(EntityController, UnloadController):
                     )
                     await self._notify_is_connected_changed(is_connected=True)
             elif self._connection_state != ConnectionState.DISCONNECTED:
+                # The device watchdog can expire before the UI disconnection threshold.
+                if self._remote_control_manager is not None:
+                    self._remote_control_manager.connection_lost()
                 self._num_failed_poll_attempts += 1
                 if self._num_failed_poll_attempts >= _NUM_FAILED_POLLS_FOR_DISCONNECTION:
                     _LOGGER.warning(
@@ -426,7 +429,7 @@ class ModbusController(EntityController, UnloadController):
                     },
                 )
 
-        if self._remote_control_manager is not None:
+        if exception is None and self._remote_control_manager is not None:
             await self._remote_control_manager.poll_complete_callback()
 
     def _log_message(self, message: str) -> None:

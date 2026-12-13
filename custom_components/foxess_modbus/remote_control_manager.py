@@ -1,9 +1,13 @@
+import asyncio
 import logging
+
+from homeassistant.exceptions import HomeAssistantError
 
 from .common.entity_controller import EntityController
 from .common.entity_controller import EntityRemoteControlManager
 from .common.entity_controller import ModbusControllerEntity
 from .common.entity_controller import RemoteControlMode
+from .const import FRIENDLY_NAME
 from .entities.modbus_remote_control_config import ModbusRemoteControlAddressConfig
 from .entities.modbus_remote_control_config import WorkMode
 
@@ -28,7 +32,9 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
         self._discharge_power: int | None = None
         self._charge_power: int | None = None
         self._max_soc_override: int | None = None
-        self._is_updating = False
+        self._lock = asyncio.Lock()
+        self._generation = 0
+        self._awaiting_poll = False
 
         modbus_addresses = [
             *self._addresses.battery_soc,
@@ -47,9 +53,42 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
         return self._mode
 
     async def set_mode(self, mode: RemoteControlMode) -> None:
-        if self._mode != mode:
-            self._mode = mode
-            await self._update()
+        generation = self._generation
+        self._check_request(mode, generation)
+        async with self._lock:
+            self._check_request(mode, generation)
+            if self._mode != mode:
+                self._mode = mode
+                await self._update()
+
+    def _check_request(self, mode: RemoteControlMode, generation: int) -> None:
+        if mode != RemoteControlMode.DISABLE and (
+            self._awaiting_poll or not self._controller.is_connected or generation != self._generation
+        ):
+            raise HomeAssistantError(
+                "Remote control unavailable. Wait for a successful poll and select the mode again."
+            )
+
+    def connection_lost(self) -> None:
+        """Invalidate requests locally. Never write a fallback mode on reconnect."""
+        if self._mode != RemoteControlMode.DISABLE:
+            _LOGGER.warning(
+                "Remote control interrupted for %s. Select a forced mode again after recovery to resume.",
+                self._controller.inverter_details.get(FRIENDLY_NAME) or "inverter",
+            )
+        self._generation += 1
+        self._awaiting_poll = True
+        self._mode = RemoteControlMode.DISABLE
+        self._prev_mode = RemoteControlMode.DISABLE
+        self._remote_control_enabled = False
+        self._current_import_power = 0
+
+    async def _write_register(self, address: int, value: int) -> None:
+        # A concurrent failed poll may invalidate a multi-step command during an await.
+        generation = self._generation
+        await self._controller.write_register(address, value)
+        if generation != self._generation:
+            raise HomeAssistantError("Connection interrupted during remote control setup")
 
     @property
     def charge_power(self) -> int | None:
@@ -77,9 +116,15 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
 
     async def _update(self) -> None:
         if not self._controller.is_connected:
-            self._prev_mode = RemoteControlMode.DISABLE
+            self.connection_lost()
             return
+        try:
+            await self._apply_mode()
+        except (HomeAssistantError, asyncio.CancelledError):
+            self.connection_lost()
+            raise
 
+    async def _apply_mode(self) -> None:
         if self._mode == RemoteControlMode.DISABLE:
             await self._update_disable()
         elif self._mode == RemoteControlMode.FORCE_CHARGE:
@@ -119,7 +164,10 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
             values.append((export_power >> (i * 16)) & 0xFFFF)
         # Last register is the lowest address
         values.reverse()
+        generation = self._generation
         await self._controller.write_registers(self._addresses.active_power[-1], values)
+        if generation != self._generation:
+            raise HomeAssistantError("Connection interrupted during remote power command")
 
     async def _update_charge(self) -> None:
         # The inverter doesn't respect Max Soc. Therefore if the SoC >= Max SoC, turn off remote control.
@@ -281,15 +329,15 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
             fallback_work_mode_value = self._addresses.work_mode_map[fallback_work_mode]
             current_work_mode = self._read(self._addresses.work_mode, signed=False)
             if current_work_mode != fallback_work_mode_value:
-                await self._controller.write_register(self._addresses.work_mode, fallback_work_mode_value)
+                await self._write_register(self._addresses.work_mode, fallback_work_mode_value)
 
         if not self._remote_control_enabled:
             self._remote_control_enabled = True
             timeout = self._poll_rate * 2
 
             # We can't do multi-register writes to these registers
-            await self._controller.write_register(self._addresses.timeout_set, timeout)
-            await self._controller.write_register(self._addresses.remote_enable, 1)
+            await self._write_register(self._addresses.timeout_set, timeout)
+            await self._write_register(self._addresses.remote_enable, 1)
 
     async def _disable_remote_control(self, work_mode: WorkMode | None = None) -> None:
         # The strategy periods feature of the foxess app use the remote control register internally. If we disable
@@ -299,7 +347,7 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
 
         if self._remote_control_enabled:
             self._remote_control_enabled = False
-            await self._controller.write_register(self._addresses.remote_enable, 0)
+            await self._write_register(self._addresses.remote_enable, 0)
 
         # This might not be available, e.g. on H1 LAN
         if (
@@ -310,7 +358,7 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
             current_work_mode = self._read(self._addresses.work_mode, signed=False)
             work_mode_value = self._addresses.work_mode_map[work_mode]
             if current_work_mode != work_mode_value:
-                await self._controller.write_register(self._addresses.work_mode, work_mode_value)
+                await self._write_register(self._addresses.work_mode, work_mode_value)
 
     def _read(self, address: list[int] | int | None, signed: bool) -> int | None:
         if address is None:
@@ -322,26 +370,22 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
         return self._modbus_addresses
 
     async def poll_complete_callback(self) -> None:
-        if self._is_updating:
+        if not self._controller.is_connected:
+            self.connection_lost()
             return
-        self._is_updating = True
-        try:
-            await self._update()
-        finally:
-            self._is_updating = False
+        self._awaiting_poll = False
+        if not self._lock.locked():
+            async with self._lock:
+                await self._update()
 
     async def became_connected_callback(self) -> None:
-        self._remote_control_enabled = False
-        if self._is_updating:
-            return
-        self._is_updating = True
-        try:
-            await self._update()
-        finally:
-            self._is_updating = False
+        # A recovered connection does not authorize replaying an earlier command.
+        self.connection_lost()
+        self._awaiting_poll = False
 
     def update_callback(self, changed_addresses: set[int]) -> None:
         pass
 
     def is_connected_changed_callback(self) -> None:
-        pass
+        if not self._controller.is_connected:
+            self.connection_lost()
