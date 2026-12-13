@@ -43,20 +43,19 @@ See the documentation for details.
 
 ## Installation
 
-[![Quick installation link](https://my.home-assistant.io/badges/hacs_repository.svg)][my-hacs]
+This is [jaal2001's fork](https://github.com/jaal2001/foxess_modbus) of [Nathan Marlor's integration](https://github.com/nathanmarlor/foxess_modbus). Report issues with this fork [here](https://github.com/jaal2001/foxess_modbus/issues).
 
-Migrating from StealthChesnut's HA-FoxESS-Modbus? [Read this](https://github.com/nathanmarlor/foxess_modbus/wiki/Migrating-from-HA-FoxESS-Modbus).
+### New installations
 
-Recommended installation is through [HACS][hacs]:
+1. In Home Assistant, open **Settings → Marketplace → Add from link** and enter `jaal2001/foxess_modbus`. Connect GitHub if prompted.
+2. Check the repository owner before installing. Restart Home Assistant after installation.
+3. Go to **Settings → Devices & services → Add integration** and select **FoxESS - Modbus**.
 
-1. Either [use this link][my-hacs], or navigate to HACS integration and:
-   - 'Explore & Download Repositories'
-   - Search for 'FoxESS - Modbus'
-   - Download
-2. Restart Home Assistant
-3. Go to Settings > Devices and Services > Add Integration
-4. Search for and select 'FoxESS - Modbus' (If the integration is not found, empty your browser cache and reload the page)
-5. Proceed with the configuration
+### Existing installations
+
+Both repositories use the same domain, `foxess_modbus`. If the [Marketplace](https://www.home-assistant.io/integrations/marketplace/) already manages the original, it will block installing the fork alongside it. Keep the existing configuration entry to preserve your setup.
+
+For a manual test, back up Home Assistant and disable automatic updates for the original first. Extract the `foxess_modbus.zip` asset from [Releases][releases] into a temporary directory. Move the old integration folder outside `custom_components`, then put the extracted files in `config/custom_components/foxess_modbus/`. Check that `manifest.json` is directly inside that folder. Restart Home Assistant and verify your existing devices and energy sources. Manual replacement leaves Marketplace ownership unchanged, so an upstream update can overwrite the fork.
 
 To add another inverter later, go to Settings > Devices and Services > FoxESS - Modbus > Configure > Add another inverter. If you have more than one inverter, you can remove one from the same menu. Your other inverters and their entities are left unchanged.
 
@@ -100,9 +99,7 @@ Sets all charge periods in one service call. The service "Update Charge Period" 
 
 [buymecoffee]: https://www.buymeacoffee.com/nathanmarlor
 [buymecoffeebadge]: https://img.shields.io/badge/buy%20me%20a%20coffee-donate-yellow.svg?style=for-the-badge
-[hacs]: https://hacs.xyz
-[my-hacs]: https://my.home-assistant.io/redirect/hacs_repository/?owner=nathanmarlor&repository=foxess_modbus&category=integration
 [forum-shield]: https://img.shields.io/badge/community-forum-brightgreen.svg?style=for-the-badge
 [forum]: https://community.home-assistant.io/
-[releases-shield]: https://img.shields.io/github/release/nathanmarlor/foxess_modbus.svg?style=for-the-badge
-[releases]: https://github.com/nathanmarlor/foxess_modbus/releases
+[releases-shield]: https://img.shields.io/github/release/jaal2001/foxess_modbus.svg?style=for-the-badge
+[releases]: https://github.com/jaal2001/foxess_modbus/releases
