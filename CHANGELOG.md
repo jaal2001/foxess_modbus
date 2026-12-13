@@ -1,7 +1,8 @@
 # FoxESS Modbus fork
 
-## Unreleased
+## 1.17.2b1
 
+- Add the Marketplace solar and batteries category, include the project license in the release ZIP and check German translations in CI.
 - Keep contiguous multi-register values together at normal read boundaries when the adapter limit permits. Preserve genuine zero readings.
 - Avoid repeatedly reading known invalid gaps and retry intact values together after an illegal address. Based on [upstream #1319](https://github.com/nathanmarlor/foxess_modbus/pull/1319) by partxxx. No changes to register definitions or write commands.
 
