@@ -9,6 +9,9 @@ on:
 jobs:
   draft_release:
     name: Release Drafter
+    permissions:
+      contents: write
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - name: Run release-drafter
