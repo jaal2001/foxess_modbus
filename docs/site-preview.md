@@ -4,14 +4,14 @@ This draft supports a pair of H3 inverters with a shared meter. Installations st
 
 The **FoxESS Parallel System** device uses existing native measurements. Display unit changes and entity renames do not change the calculation. Keep source entities enabled. A missing measurement, a controller disconnect or three poll intervals without a complete sample makes the affected total unavailable. The two devices poll independently. The latest complete samples can differ in time.
 
-| Measurement | Calculation |
-| --- | --- |
-| Solar power (preview) | PV1 and PV2 from both inverters |
-| Inverter AC power (preview) | Signed R, S and T from each inverter |
-| Charge and discharge power | Separate sums across installed batteries |
-| Battery capacity | Sum of configured nominal capacities |
-| Battery state of charge | Sum of capacity times SoC divided by total capacity |
-| Estimated stored energy | Sum of nominal kWh times fractional SoC, before reserves, losses and ageing |
+| Measurement                 | Calculation                                                                 |
+| --------------------------- | --------------------------------------------------------------------------- |
+| Solar power (preview)       | PV1 and PV2 from both inverters                                             |
+| Inverter AC power (preview) | Signed R, S and T from each inverter                                        |
+| Charge and discharge power  | Separate sums across installed batteries                                    |
+| Battery capacity            | Sum of configured nominal capacities                                        |
+| Battery state of charge     | Sum of capacity times SoC divided by total capacity                         |
+| Estimated stored energy     | Sum of nominal kWh times fractional SoC, before reserves, losses and ageing |
 
 With one 8.64 kWh battery at 8%, the system reports 8% and an estimated 0.6912 kWh. Only the battery host is required for these readings. With no configured batteries only the two power sensors appear.
 
