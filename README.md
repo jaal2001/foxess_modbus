@@ -43,6 +43,8 @@ See the documentation for details.
 
 ## Installation
 
+[Migration, updates and rollback](docs/migration.md) · [Changelog](CHANGELOG.md) · [Compatibility review](docs/compatibility.md)
+
 This is [jaal2001's fork](https://github.com/jaal2001/foxess_modbus) of [Nathan Marlor's integration](https://github.com/nathanmarlor/foxess_modbus). Report issues with this fork [here](https://github.com/jaal2001/foxess_modbus/issues).
 
 ### New installations

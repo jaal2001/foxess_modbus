@@ -2,6 +2,7 @@
   "domain": "foxess_modbus",
   "name": "FoxESS - Modbus",
   "after_dependencies": ["energy", "integration", "logbook"],
+  "categories": ["energy.solar_batteries"],
   "codeowners": ["@jaal2001"],
   "config_flow": true,
   "documentation": "https://github.com/jaal2001/foxess_modbus",
