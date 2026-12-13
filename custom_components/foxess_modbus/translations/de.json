@@ -90,7 +90,8 @@
         "menu_options": {
           "select_inverter": "Vorhandenen Wechselrichter konfigurieren",
           "add_inverter": "Weiteren Wechselrichter hinzufügen",
-          "remove_inverter": "Wechselrichter entfernen"
+          "remove_inverter": "Wechselrichter entfernen",
+          "parallel_site": "Parallelanlage (Vorschau)"
         }
       },
       "remove_inverter": {
@@ -191,6 +192,15 @@
         "data_description": {
           "friendly_name": "Wird an alle Entitätsnamen angehängt, z. B. „PV1 Power (Dein Anzeigename)“.",
           "entity_id_prefix": "Wird allen Entitäts-IDs dieses Wechselrichters vorangestellt."
+        }
+      },
+      "parallel_site": {
+        "title": "Parallelanlage (Vorschau)",
+        "description": "Nur bei Parallelbetrieb mit gemeinsamem Zähler aktivieren. Master {master} und zweiter Wechselrichter {peer}. Bei Geräten ohne Batterie 0 eintragen. PV- und AC-Summen sind vorläufig.",
+        "data": {
+          "enabled": "Gesamtentitäten aktivieren",
+          "master_kwh": "Batteriekapazität am Master (kWh)",
+          "peer_kwh": "Batteriekapazität am zweiten Wechselrichter (kWh)"
         }
       }
     },

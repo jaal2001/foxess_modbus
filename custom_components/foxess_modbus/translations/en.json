@@ -90,7 +90,8 @@
         "menu_options": {
           "select_inverter": "Configure an existing inverter",
           "add_inverter": "Add another inverter",
-          "remove_inverter": "Remove an inverter"
+          "remove_inverter": "Remove an inverter",
+          "parallel_site": "Parallel system (preview)"
         }
       },
       "remove_inverter": {
@@ -191,6 +192,15 @@
         "data_description": {
           "friendly_name": "This is added to the end of all entity names, e.g. 'PV1 Power (Your Friendly Name)'",
           "entity_id_prefix": "Added as a prefix to all of this inverter's entity IDs"
+        }
+      },
+      "parallel_site": {
+        "title": "Parallel system (preview)",
+        "description": "Enable only for a parallel pair with a shared meter. Master {master} and second inverter {peer}. Enter 0 for an inverter without a battery. PV and AC totals are provisional.",
+        "data": {
+          "enabled": "Enable site sensors",
+          "master_kwh": "Master battery capacity (kWh)",
+          "peer_kwh": "Second inverter battery capacity (kWh)"
         }
       }
     },

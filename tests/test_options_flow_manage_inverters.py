@@ -1134,3 +1134,35 @@ async def test_h3_meter_only_on_selected_inverter(hass: HomeAssistant, fake_clie
     assert fake_clients.write_calls == []
     await hass.config_entries.async_unload(ENTRY_ID)
     await hass.async_block_till_done()
+
+
+async def test_parallel_site_opt_in(hass: HomeAssistant, fake_clients: FakeModbusClients) -> None:
+    data = copy.deepcopy(ENTRY_DATA)
+    data[INVERTERS][EXISTING_INVERTER_ID].update({"inverter_base": "H3", "inverter_model": "H3-8.0-E"})
+    data[INVERTERS][SECOND_INVERTER_ID] = copy.deepcopy(NEW_INVERTER)
+    options = {INVERTERS: {SECOND_INVERTER_ID: {"h3_meter": True}}}
+    entry = MockConfigEntry(domain=DOMAIN, entry_id=ENTRY_ID, unique_id=DOMAIN, version=7, data=data, options=options)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(ENTRY_ID)
+    await hass.async_block_till_done()
+    before = _entity_snapshot(hass, ENTRY_ID)
+    for enabled in (True, False):
+        flow = await hass.config_entries.options.async_init(ENTRY_ID)
+        assert "parallel_site" in flow["menu_options"]
+        configure = hass.config_entries.options.async_configure
+        form = await configure(flow["flow_id"], {"next_step_id": "parallel_site"})
+        assert form["step_id"] == "parallel_site"
+        result = await configure(flow["flow_id"], {"enabled": enabled, "master_kwh": 8.64, "peer_kwh": 0})
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+        after = _entity_snapshot(hass, ENTRY_ID)
+        assert all(after[key] == value for key, value in before.items())
+        if enabled:
+            assert entry.options["parallel_site"]["capacities"] == {SECOND_INVERTER_ID: 8.64, EXISTING_INVERTER_ID: 0}
+            assert len(set(after) - set(before)) == 7
+            assert all(uid.startswith(f"site:{ENTRY_ID}:") for _, uid in set(after) - set(before))
+        else:
+            assert "parallel_site" not in entry.options
+    assert fake_clients.write_calls == []
+    await hass.config_entries.async_unload(ENTRY_ID)
+    await hass.async_block_till_done()

@@ -1,21 +1,26 @@
-"""Read-only preview for explicitly configured parallel inverter systems. No automatic discovery or setup."""
+"""Read-only preview for explicitly configured parallel inverter systems. Observe only existing sensor subscriptions."""
 
+from asyncio import TimerHandle
 from collections.abc import Mapping
 from dataclasses import dataclass
 from math import fsum
 from math import isfinite
+from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.components.sensor import SensorEntityDescription
-from homeassistant.components.sensor import SensorStateClass
-from homeassistant.core import Event
 from homeassistant.core import callback
 from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.helpers.event import EventStateChangedData
-from homeassistant.helpers.event import async_track_state_change_event
 
+from ..common.entity_controller import EntityController
+from ..common.entity_controller import ModbusControllerEntity
+from ..common.types import InverterModel
 from ..const import DOMAIN
+from ..const import H3_METER
+from ..const import INVERTER_BASE
+from ..const import POLL_RATE
+from .modbus_sensor import ModbusSensor
 
 
 @dataclass(frozen=True)
@@ -43,128 +48,169 @@ def site_value(sources: tuple[SiteSource, ...], values: list[float], *, soc: boo
     return fsum(v * w for v, w in zip(values, weights, strict=True)) / fsum(weights)
 
 
+# Keep statistics disabled while validating the independence of the readings.
 def power(key: str, name: str) -> SensorEntityDescription:
     return SensorEntityDescription(
         key=key,
         name=name,
         device_class=SensorDeviceClass.POWER,
         native_unit_of_measurement="kW",
-        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=3,
+    )
+
+
+def energy(key: str, name: str) -> SensorEntityDescription:
+    return SensorEntityDescription(
+        key=key,
+        name=name,
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit_of_measurement="kWh",
+        suggested_display_precision=3,
     )
 
 
 SITE_METRICS = (
-    power("pv_power", "Solar power"),
-    power("inverter_power", "Inverter AC power"),
-    power("battery_charge", "Battery charging power"),
-    power("battery_discharge", "Battery discharging power"),
-    SensorEntityDescription(
-        key="battery_soc",
-        name="Battery state of charge",
-        device_class=SensorDeviceClass.BATTERY,
-        native_unit_of_measurement="%",
-        state_class=SensorStateClass.MEASUREMENT,
+    (power("pv_power", "Solar power (preview)"), ("pv1_power", "pv2_power")),
+    (power("inverter_power", "Inverter AC power (preview)"), ("inv_power_R", "inv_power_S", "inv_power_T")),
+    (power("battery_charge", "Battery charging power"), ("battery_charge",)),
+    (power("battery_discharge", "Battery discharging power"), ("battery_discharge",)),
+    (
+        SensorEntityDescription(
+            key="battery_soc",
+            name="Battery state of charge",
+            device_class=SensorDeviceClass.BATTERY,
+            native_unit_of_measurement="%",
+            suggested_display_precision=1,
+        ),
+        ("battery_soc",),
     ),
-    SensorEntityDescription(
-        key="solar_energy_today",
-        name="Solar energy today",
-        device_class=SensorDeviceClass.ENERGY,
-        native_unit_of_measurement="kWh",
-    ),
-    SensorEntityDescription(
-        key="solar_energy_total",
-        name="Lifetime solar energy",
-        device_class=SensorDeviceClass.ENERGY,
-        native_unit_of_measurement="kWh",
-    ),
+    (energy("battery_energy", "Estimated stored energy"), ("battery_soc",)),
+    (energy("battery_capacity", "Configured battery capacity"), ()),
 )
 
 
 @dataclass(frozen=True)
-class ParallelGroup:
-    """Explicit inverter configuration IDs for one parallel system."""
-
-    master: str
-    members: frozenset[str]
-    batteries: frozenset[str]
+class SiteMember:
+    controller: EntityController
+    sensors: Mapping[str, ModbusSensor]
 
 
-def parallel_sources(
-    group: ParallelGroup | None,
-    metric: str,
-    by_inverter: Mapping[str, tuple[SiteSource, ...]],
-) -> tuple[SiteSource, ...]:
-    """Accept only a complete, explicitly verified set for a single parallel group."""
-    if group is None or not group.master or group.master not in group.members or len(group.members) < 2:
-        return ()
-    if not all(group.members) or not group.batteries.issubset(group.members):
-        return ()
-    if metric not in {description.key for description in SITE_METRICS}:
-        return ()
-    required = group.batteries if metric.startswith("battery_") else group.members
-    if not required or set(by_inverter) != required:
-        return ()
-    result: list[SiteSource] = []
-    for inverter in sorted(required):
-        sources = by_inverter[inverter]
-        if not sources or (metric not in {"pv_power", "inverter_power"} and len(sources) != 1):
-            return ()
-        result.extend(sources)
-    if len({source.entity_id for source in result}) != len(result):
-        return ()
-    return tuple(result)
+class _Watch(ModbusControllerEntity):
+    """Observe completed polls without adding registers or depending on entity names."""
+
+    def __init__(self, owner: "SiteSensor", member: SiteMember, keys: tuple[str, ...]) -> None:
+        self.owner = owner
+        self.controller = member.controller
+        self.sources = [member.sensors[key] for key in keys]
+        self.required = {address for source in self.sources for address in source.addresses}
+        self.timeout: TimerHandle | None = None
+        self.ready = False
+        self.active = True
+
+    @property
+    def addresses(self) -> list[int]:
+        return []
+
+    def update_callback(self, changed_addresses: set[int]) -> None:
+        if self.required <= changed_addresses:
+            # Let all sensors finish processing this poll before reading native values.
+            self.owner.hass.loop.call_soon(self._sample)
+
+    def _sample(self) -> None:
+        if not self.active:
+            return
+        if self.timeout:
+            self.timeout.cancel()
+        self.timeout = self.owner.hass.loop.call_later(3 * self.controller.inverter_details[POLL_RATE], self._expire)
+        self.ready = True
+        self.owner.refresh()
+
+    def _expire(self) -> None:
+        self.ready = False
+        self.owner.refresh()
+
+    def is_connected_changed_callback(self) -> None:
+        if not self.controller.is_connected:
+            self._expire()
+
+    def close(self) -> None:
+        self.active = False
+        if self.timeout:
+            self.timeout.cancel()
+        self.controller.remove_modbus_entity(self)
 
 
 class SiteSensor(SensorEntity):
-    """Observe an explicit set of source entities without polling Modbus."""
+    """Use the native measurements of a selected pair, independent of display units."""
 
     _attr_should_poll = False
     _attr_has_entity_name = True
 
-    def __init__(self, entry_id: str, description: SensorEntityDescription, sources: tuple[SiteSource, ...]) -> None:
+    def __init__(
+        self,
+        entry_id: str,
+        description: SensorEntityDescription,
+        members: Mapping[str, SiteMember],
+        capacities: Mapping[str, float],
+        keys: tuple[str, ...],
+    ) -> None:
         self.entity_description = description
-        self._sources = sources
         self._attr_unique_id = f"site:{entry_id}:{description.key}"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, f"site:{entry_id}")}, name="FoxESS Parallel System")
-        self._attr_available = False
-
-    @classmethod
-    def for_parallel_group(
-        cls,
-        entry_id: str,
-        group: ParallelGroup | None,
-        by_metric: Mapping[str, Mapping[str, tuple[SiteSource, ...]]],
-    ) -> list["SiteSensor"]:
-        """Build only metrics whose individual sources have been verified."""
-        sensors = []
-        for description in SITE_METRICS:
-            sources = parallel_sources(group, description.key, by_metric.get(description.key, {}))
-            if sources:
-                sensors.append(cls(entry_id, description, sources))
-        return sensors
+        self._capacity = fsum(capacities.values())
+        self._watches = [_Watch(self, member, keys) for member in members.values()] if keys else []
+        self._sources = tuple(
+            SiteSource(f"{identifier}:{key}", capacities[identifier]) for identifier in members for key in keys
+        )
+        self._attr_available = not keys
+        self._attr_native_value = self._capacity if not keys else None
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        self.async_on_remove(
-            async_track_state_change_event(self.hass, [s.entity_id for s in self._sources], self._changed)
-        )
-        self._refresh()
+        for watch in self._watches:
+            watch.controller.register_modbus_entity(watch)
+            self.async_on_remove(watch.close)
 
     @callback
-    def _changed(self, _event: Event[EventStateChangedData]) -> None:
-        self._refresh()
-        self.async_write_ha_state()
-
-    def _refresh(self) -> None:
+    def refresh(self) -> None:
         values = []
-        for source in self._sources:
-            state = self.hass.states.get(source.entity_id)
-            if state is None or state.attributes.get("unit_of_measurement") != self.native_unit_of_measurement:
+        for watch in self._watches:
+            if not watch.ready or not watch.controller.is_connected:
                 break
-            try:
-                values.append(float(state.state))
-            except ValueError:
-                break
-        value = site_value(self._sources, values, soc=self.entity_description.key == "battery_soc")
+            for source in watch.sources:
+                reading = source.native_value
+                if source.available and isinstance(reading, (int, float)):
+                    values.append(float(reading))
+        key = self.entity_description.key
+        value = site_value(self._sources, values, soc=key in {"battery_soc", "battery_energy"})
+        if value is not None and key == "battery_energy":
+            value = value * self._capacity / 100
         self._attr_available = value is not None
         self._attr_native_value = value
+        self.async_write_ha_state()
+
+
+def site_sensors(entry_id: str, options: Mapping[str, Any], members: Mapping[str, SiteMember]) -> list[SiteSensor]:
+    """Fail closed if a participant or the meter assignment has changed."""
+    capacities = options.get("capacities", {})
+    if len(members) != 2 or set(capacities) != set(members) or options.get("master") not in members:
+        return []
+    endpoints = set()
+    for identifier, member in members.items():
+        details = member.controller.inverter_details
+        if details[INVERTER_BASE] != InverterModel.H3 or bool(details.get(H3_METER)) != (
+            identifier == options["master"]
+        ):
+            return []
+        if not isfinite(capacities[identifier]) or capacities[identifier] < 0:
+            return []
+        endpoints.add((details["host"], details["modbus_slave"]))
+    if len(endpoints) != 2:
+        return []
+    batteries = {key: member for key, member in members.items() if capacities[key] > 0}
+    sensors = []
+    for description, keys in SITE_METRICS:
+        participants = batteries if description.key.startswith("battery_") else members
+        if participants and all(set(keys) <= member.sensors.keys() for member in participants.values()):
+            sensors.append(SiteSensor(entry_id, description, participants, capacities, keys))
+    return sensors

@@ -22,6 +22,7 @@ from ..const import INVERTER_VERSION
 from ..const import INVERTERS
 from ..const import MAX_READ
 from ..const import MODBUS_TYPE
+from ..const import PARALLEL_SITE
 from ..const import POLL_RATE
 from ..const import ROUND_SENSOR_VALUES
 from ..const import UNIQUE_ID_PREFIX
@@ -54,7 +55,56 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
         # Removing the last inverter isn't allowed: delete the integration instead
         if len(self._config.data[INVERTERS]) > 1:
             menu_options.append("remove_inverter")
+        if self._site_pair() is not None:
+            menu_options.append(PARALLEL_SITE)
         return self.async_show_menu(step_id="init", menu_options=menu_options)
+
+    def _site_pair(self) -> tuple[str, str] | None:
+        inverters = self._configured_inverters()
+        masters = [key for key, item in inverters.items() if item.get(H3_METER)]
+        if (
+            len(inverters) != 2
+            or len(masters) != 1
+            or any(item[INVERTER_BASE] != InverterModel.H3 for item in inverters.values())
+        ):
+            return None
+        return masters[0], next(key for key in inverters if key != masters[0])
+
+    async def async_step_parallel_site(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        pair = self._site_pair()
+        current = self._config.options.get(PARALLEL_SITE, {})
+        capacities = current.get("capacities", {})
+        options = copy.deepcopy(dict(self._config.options))
+        if pair is None:
+            return await self.async_step_init()
+        master, peer = pair
+        if user_input is not None:
+            if user_input["enabled"]:
+                options[PARALLEL_SITE] = {
+                    "master": master,
+                    "capacities": {master: user_input["master_kwh"], peer: user_input["peer_kwh"]},
+                }
+            else:
+                options.pop(PARALLEL_SITE, None)
+            return self.async_create_entry(title=CONFIG_ENTRY_TITLE, data=options)
+        devices = self._configured_inverters()
+        capacity = vol.All(vol.Coerce(float), vol.Range(min=0, max=1000))
+        return self.async_show_form(
+            step_id=PARALLEL_SITE,
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        "enabled", default=current.get("master") == master and set(capacities) == set(pair)
+                    ): bool,
+                    vol.Required("master_kwh", default=capacities.get(master, 0)): capacity,
+                    vol.Required("peer_kwh", default=capacities.get(peer, 0)): capacity,
+                }
+            ),
+            description_placeholders={
+                "master": self._create_label_for_inverter(devices[master]),
+                "peer": self._create_label_for_inverter(devices[peer]),
+            },
+        )
 
     async def async_step_select_inverter(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Let the user select their inverter, if they have multiple inverters"""
@@ -380,6 +430,8 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
         # We must not mutate any part of self._config.options, otherwise HA thinks we haven't changed the options
         options = copy.deepcopy(dict(self._config.options))
         options.setdefault(INVERTERS, {})[self._selected_inverter_id] = inverter_options
+        if PARALLEL_SITE in options and not options[INVERTERS].get(options[PARALLEL_SITE]["master"], {}).get(H3_METER):
+            options.pop(PARALLEL_SITE)
 
         return self.async_create_entry(title=CONFIG_ENTRY_TITLE, data=options)
 
@@ -417,12 +469,12 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
             inverter_id = str(uuid.uuid4())
         inverters[inverter_id] = self._inverter_data_to_dict(inverter_data)
 
-        # Updating the data triggers the update listener, which reloads the integration and sets up the new inverter.
-        # We then finish the options flow with the options unchanged, which doesn't trigger a second reload.
-        self.hass.config_entries.async_update_entry(self._config, data=data)
+        # A change in membership requires explicit confirmation of a new pair.
+        options = copy.deepcopy(dict(self._config.options))
+        options.pop(PARALLEL_SITE, None)
+        self.hass.config_entries.async_update_entry(self._config, data=data, options=options)
         self._new_inverter_data = None
 
-        options = copy.deepcopy(dict(self._config.options))
         return self.async_create_entry(title=CONFIG_ENTRY_TITLE, data=options)
 
     def _registry_entries_for_inverter(self, inverter_id: str) -> tuple[set[str], set[str]]:
@@ -470,6 +522,7 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
         del data[INVERTERS][inverter_id]
         options = copy.deepcopy(dict(self._config.options))
         options.get(INVERTERS, {}).pop(inverter_id, None)
+        options.pop(PARALLEL_SITE, None)
 
         if remove_entities:
             entity_registry = er.async_get(self.hass)

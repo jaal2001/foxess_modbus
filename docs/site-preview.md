@@ -1,15 +1,18 @@
-# Parallel inverter systems — design preview
+# Parallel H3 preview
 
-This preview covers one explicitly identified parallel group with one master and a shared site meter. Adding several independent inverters to Home Assistant does not enable aggregation. Independent devices retain their existing entities.
+This draft supports a pair of H3 inverters with a shared meter. Installations stay unchanged unless you enable the preview. Configure the meter on the physical master first. Under **Configure → Parallel system (preview)** confirm both devices and enter the nominal battery capacity at each inverter in kWh. Enter zero for an inverter without a battery. Reconfigure after changing group membership or removing the master meter selection.
 
-The master provides the site meter readings. A slave may repeat a delayed copy over the inter-inverter link. Never sum those copies or silently substitute a slave when the master is offline. Grid and house load remain outside the preview until validated.
+The **FoxESS Parallel System** device uses existing native measurements. Display unit changes and entity renames do not change the calculation. Keep source entities enabled. A missing measurement, a controller disconnect or three poll intervals without a complete sample makes the affected total unavailable. The two devices poll independently. The latest complete samples can differ in time.
 
-A future **Choose master** selector could offer **None** and the configured devices. None would disable aggregation. Selecting a master would still require explicit group membership and verified measurement sources. No selector is implemented yet.
+| Measurement | Calculation |
+| --- | --- |
+| Solar power (preview) | PV1 and PV2 from both inverters |
+| Inverter AC power (preview) | Signed R, S and T from each inverter |
+| Charge and discharge power | Separate sums across installed batteries |
+| Battery capacity | Sum of configured nominal capacities |
+| Battery state of charge | Sum of capacity times SoC divided by total capacity |
+| Estimated stored energy | Sum of nominal kWh times fractional SoC, before reserves, losses and ageing |
 
-No runtime registration in this draft. No changes to the energy dashboard, existing identifiers or control commands.
+With one 8.64 kWh battery at 8%, the system reports 8% and an estimated 0.6912 kWh. Only the battery host is required for these readings. With no configured batteries only the two power sensors appear.
 
-- Bind independent PV strings or per-inverter PV totals, never both. Verify each daily and lifetime counter separately using production deltas. Keep long-term energy statistics off until reset timing and source changes are handled.
-- Sum AC phases only if each inverter reports its own output. A negative AC reading alone does not establish standby consumption.
-- Include only installed batteries. Use the same capacity basis for each bank and reject missing sources. With one battery the site SoC equals that battery's SoC.
-- Withhold site load and grid sensors. Verify the signed phase sum from a single site meter before splitting import and export. Compare upstream #1261 readings with a separate reference and the old register set on each inverter.
-- Before enabling setup, require explicit opt-in, stable registry bindings, validation of overlaps, per-controller freshness, handling of unit overrides and day rollover, and cleanup when an inverter is removed. An unchanged Home Assistant state timestamp alone does not imply a failed poll.
+Household load remains the single master reading. Never add duplicate shared meter readings. Grid totals, solar energy counters, long-term statistics and energy dashboard changes are excluded. Compare both inverters under production against a separate reference before relying on PV or AC sums. Verify daily and lifetime deltas and day rollover separately.
