@@ -67,6 +67,12 @@ In **Configure → Configure existing inverter → Advanced settings**, enable *
 
 With the current H3 profile, the first poll checks Manager register 30018. Only 1.97 selects 31127 for total load and 31129/31131/31133 for R/S/T. Allow a second poll for the new readings. The existing phase IDs are preserved. Other versions keep the old phase mapping. Disable the option to revert. The new load power sensor measures kW. The existing load energy counter remains in kWh. Verify against an independent meter before relying on these readings.
 
+### Remote control after a communication failure
+
+From 1.17.2b5 the first failed polling cycle or failed remote control write clears the integration's Force Charge or Force Discharge request for that inverter. This can happen before the device appears unavailable. After a successful poll, explicitly select the forced mode again if needed. Review automations that send new commands after recovery.
+
+The integration does not send a stop command over a lost connection or switch to Self Use on recovery. A command already accepted by the inverter may remain active until its watchdog expires. Native fallback settings and inverter schedules are separate.
+
 ## Usage
 
 1. Navigate to Settings -> Devices & Services to find:
@@ -88,6 +94,19 @@ If your inverter supports setting charge periods, you can install the [Charge Pe
 ### Read Registers
 
 The `foxess_modbus.read_registers` action reads one or more input or holding registers for debugging. Specify the inverter, start address, register count and register type (`input` or `holding`). The action returns a `values` mapping of register addresses to their values, or an `error` message if the read fails.
+
+For example, to read the manager register on an H3, replace the example name with the inverter's unique friendly name or device ID in Developer Tools → Actions. Select the physical inverter, not the parallel system device.
+
+```yaml
+action: foxess_modbus.read_registers
+data:
+  inverter: "Inverter"
+  start_address: 30018
+  count: 1
+  type: holding
+```
+
+A sample response is `{"values":{"30018":407}}`. Invalid targets can raise an action error before a read takes place.
 
 ### Write Service
 

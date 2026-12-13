@@ -1,5 +1,15 @@
 # FoxESS Modbus fork
 
+## 1.17.2b5
+
+- [#1355](https://github.com/nathanmarlor/foxess_modbus/issues/1355). Clear the pending forced mode on a failed poll or remote write. Recovery requires a fresh command. An existing inverter command may persist until its watchdog expires.
+- [#1333](https://github.com/nathanmarlor/foxess_modbus/issues/1333). Convert PV string states to the total sensor's native unit before adding them. Invalid units yield an unknown total. Historical statistics are untouched.
+- Adapt [#1354](https://github.com/nathanmarlor/foxess_modbus/pull/1354) by Moohan. Document the read action, correct service descriptions and update contribution instructions.
+
+## 1.17.2b4
+
+- [Fork #6](https://github.com/jaal2001/foxess_modbus/pull/6). Optional preview of seven site sensors for two parallel H3 inverters sharing one meter. Use configured capacities to weight battery SoC. PV and AC totals still need live daylight validation.
+
 ## 1.17.2b3
 
 - Adapt [upstream #1261](https://github.com/nathanmarlor/foxess_modbus/pull/1261) by nitramf. Opt in on the metered H3 only. Manager 1.97 uses 31127 for household power and 31129, 31131, 31133 for the existing R/S/T entities. Other versions keep the old phase mapping. No changes to energy counters or write commands.
