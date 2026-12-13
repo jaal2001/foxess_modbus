@@ -158,3 +158,21 @@ async def test_invalid_register_is_logged_once(
     invalid = [w for w in warnings if "is invalid" in w]
     assert len(invalid) == 1
     assert invalid[0].endswith(f"register {SINGLE} is invalid")
+
+
+@pytest.mark.parametrize("limit", [1, 2, 3, 5])
+async def test_batch_boundary(controller: ModbusController, limit: int) -> None:
+    """A preceding register must not push the low word into the next request."""
+    controller.register_modbus_entity(_Entity([39247]))
+    ranges = list(controller._create_read_ranges(limit, is_initial_connection=True))  # noqa: SLF001
+    assert all(0 < count <= limit for _, count in ranges)
+    for address in [39247, *VALUE_32, SINGLE]:
+        assert sum(start <= address < start + count for start, count in ranges) == 1
+    if limit >= 2:
+        assert any(start <= 39248 and start + count > 39249 for start, count in ranges)
+
+
+async def test_zero_is_valid(hass: HomeAssistant, controller: ModbusController, inverter: _Inverter) -> None:
+    inverter.registers[SINGLE] = 0
+    await _poll(hass)
+    assert controller.read(SINGLE, signed=False) == 0

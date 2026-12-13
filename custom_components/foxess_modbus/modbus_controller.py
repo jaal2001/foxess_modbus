@@ -460,7 +460,8 @@ class ModbusController(EntityController, UnloadController):
 
         start_address: int | None = None
         read_size = 0
-        # TODO: Do we want to cache the result of this?
+        # Leave room for complete values when a batch would otherwise end mid-value.
+        value_ends = {first: last for first, last in self._multi_register_ranges() if last - first < max_read}
         for address, register_value in sorted(self._data.items()):
             if register_value.poll_type == RegisterPollType.ON_CONNECTION and not is_initial_connection:
                 continue
@@ -478,11 +479,8 @@ class ModbusController(EntityController, UnloadController):
                 yield (address, 1)
             elif start_address is None:
                 start_address, read_size = address, 1
-            # If we're just increasing the previous read size by 1, then don't test whether we're extending
-            # the read over an invalid range (as we assume that registers we're reading to read won't be
-            # inside invalid ranges, tested in __init__). This also assumes that read_size != max_read here.
-            elif address == start_address + 1 or (
-                address <= start_address + max_read - 1
+            elif (
+                value_ends.get(address, address) < start_address + max_read
                 and not self._connection_type_profile.overlaps_invalid_range(start_address, address - 1)
                 and not self._detected_invalid_ranges.overlaps(start_address, address - 1)
             ):
@@ -596,14 +594,8 @@ class ModbusController(EntityController, UnloadController):
         # Record None at this address, so the sensor gets an 'Unavailable' value
         return [None]
 
-    def _create_value_read_ranges(self, start_address: int, num_reads: int) -> Iterable[tuple[int, int]]:
-        """
-        Splits start_address..(start_address + num_reads - 1) into reads which keep the registers of each
-        multi-register value (consecutive addresses used by one entity) together
-
-        :returns: Sequence of tuples of (start_address, num_registers_to_read), covering the whole range
-        """
-        end_address = start_address + num_reads - 1
+    def _multi_register_ranges(self) -> list[tuple[int, int]]:
+        """Return inclusive bounds for contiguous values, merging overlapping listeners."""
         runs: list[tuple[int, int]] = []
         for listener in self._update_listeners:
             addresses = sorted(set(listener.addresses))
@@ -611,7 +603,7 @@ class ModbusController(EntityController, UnloadController):
             for i in range(1, len(addresses) + 1):
                 if i == len(addresses) or addresses[i] != addresses[i - 1] + 1:
                     first, last = addresses[run_start], addresses[i - 1]
-                    if first < last and first >= start_address and last <= end_address:
+                    if first < last:
                         runs.append((first, last))
                     run_start = i
 
@@ -622,9 +614,20 @@ class ModbusController(EntityController, UnloadController):
                 merged[-1] = (merged[-1][0], max(merged[-1][1], last))
             else:
                 merged.append((first, last))
+        return merged
 
+    def _create_value_read_ranges(self, start_address: int, num_reads: int) -> Iterable[tuple[int, int]]:
+        """
+        Splits start_address..(start_address + num_reads - 1) into reads which keep the registers of each
+        multi-register value (consecutive addresses used by one entity) together
+
+        :returns: Sequence of tuples of (start_address, num_registers_to_read), covering the whole range
+        """
+        end_address = start_address + num_reads - 1
         address = start_address
-        for first, last in merged:
+        for first, last in self._multi_register_ranges():
+            if first < start_address or last > end_address:
+                continue
             for single in range(address, first):
                 yield (single, 1)
             yield (first, last - first + 1)
