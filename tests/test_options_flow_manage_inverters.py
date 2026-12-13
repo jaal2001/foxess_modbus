@@ -1100,3 +1100,37 @@ async def test_left_over_options_are_not_offered_for_removal(hass: HomeAssistant
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "remove_inverter"})
     assert sorted(_inverter_select_values(result)) == sorted([EXISTING_INVERTER_ID, SECOND_INVERTER_ID])
     hass.config_entries.options.async_abort(result["flow_id"])
+
+
+async def test_h3_meter_only_on_selected_inverter(hass: HomeAssistant, fake_clients: FakeModbusClients) -> None:
+    data = copy.deepcopy(ENTRY_DATA)
+    data[INVERTERS][EXISTING_INVERTER_ID].update({"inverter_base": "H3", "inverter_model": "H3-8.0-E"})
+    data[INVERTERS][SECOND_INVERTER_ID] = copy.deepcopy(NEW_INVERTER)
+    entry = MockConfigEntry(domain=DOMAIN, entry_id=ENTRY_ID, unique_id=DOMAIN, version=7, data=data)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(ENTRY_ID)
+    await hass.async_block_till_done()
+    before = _entity_snapshot(hass, ENTRY_ID)
+
+    async def set_meter(inverter_id: str) -> ConfigFlowResult:
+        result = await hass.config_entries.options.async_init(ENTRY_ID)
+        flow = result["flow_id"]
+        configure = hass.config_entries.options.async_configure
+        await configure(flow, {"next_step_id": "select_inverter"})
+        await configure(flow, {"inverter": inverter_id})
+        await configure(flow, {"next_step_id": "inverter_advanced_options"})
+        final_result: ConfigFlowResult = await configure(flow, {"h3_meter": True, "round_sensor_values": False})
+        return final_result
+
+    result = await set_meter(SECOND_INVERTER_ID)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    after = _entity_snapshot(hass, ENTRY_ID)
+    assert all(after[key] == value for key, value in before.items())
+    assert set(after) - set(before) == {("sensor", f"foxess_modbus_{NEW_FRIENDLY_NAME}_load_power")}
+    result = await set_meter(EXISTING_INVERTER_ID)
+    assert result["errors"] == {"h3_meter": "meter_already_selected"}
+    hass.config_entries.options.async_abort(result["flow_id"])
+    assert fake_clients.write_calls == []
+    await hass.config_entries.async_unload(ENTRY_ID)
+    await hass.async_block_till_done()

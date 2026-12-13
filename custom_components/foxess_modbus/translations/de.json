@@ -171,12 +171,14 @@
         "data": {
           "round_sensor_values": "Sensorwerte runden",
           "poll_rate": "Abfrageintervall (Sekunden)",
-          "max_read": "Maximale Registeranzahl pro Abfrage"
+          "max_read": "Maximale Registeranzahl pro Abfrage",
+          "h3_meter": "H3-Hausverbrauch über den Zähler (Manager 1.97)"
         },
         "data_description": {
           "round_sensor_values": "Reduziert die Größe der Home-Assistant-Datenbank durch Runden und Filtern der Sensorwerte.",
           "poll_rate": "Der Standardwert für deinen Adaptertyp beträgt {default_poll_rate} Sekunden. Leer lassen, um den Standardwert zu verwenden.",
-          "max_read": "Der Standardwert für deinen Adaptertyp beträgt {default_max_read}. Leer lassen, um den Standardwert zu verwenden. Achtung: Prüfe das Debug-Protokoll auf Probleme, wenn du diesen Wert erhöhst!"
+          "max_read": "Der Standardwert für deinen Adaptertyp beträgt {default_max_read}. Leer lassen, um den Standardwert zu verwenden. Achtung: Prüfe das Debug-Protokoll auf Probleme, wenn du diesen Wert erhöhst!",
+          "h3_meter": "Nur am Wechselrichter mit angeschlossenem Zähler aktivieren. Manager 1.97 verwendet die neuen Gesamt- und Phasenregister. Andere Versionen behalten die bisherigen Phasenregister."
         }
       },
       "friendly_name": {
@@ -206,7 +208,8 @@
       "adapter_unable_to_communicate_with_inverter": "Der Adapter konnte keine Verbindung zum Wechselrichter herstellen. Prüfe die Adapterkonfiguration und die Verkabelung (siehe Einrichtungslink oben) und versuche es erneut. Details: {error_details}",
       "unable_to_communicate_with_inverter": "Fehler bei der Kommunikation mit dem Wechselrichter. Prüfe, ob eine kompatible Firmware-Version installiert ist. Details: {error_details}",
       "other_adapter_error": "Fehler beim Verbinden mit dem Adapter oder Wechselrichter. Prüfe die Adapterkonfiguration und die Verkabelung (siehe Einrichtungslink oben) und versuche es erneut. Details: {error_details}",
-      "other_inverter_error": "Fehler beim Verbinden mit dem Wechselrichter. Details: {error_details}"
+      "other_inverter_error": "Fehler beim Verbinden mit dem Wechselrichter. Details: {error_details}",
+      "meter_already_selected": "Deaktiviere zuerst die Zähleroption am anderen Wechselrichter."
     },
     "abort": {
       "cannot_remove_last_inverter": "Du kannst deinen einzigen Wechselrichter nicht entfernen. Entferne stattdessen die Integration."

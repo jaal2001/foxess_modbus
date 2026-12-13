@@ -15,6 +15,7 @@ from ..common.types import Inv
 from ..common.types import RegisterType
 from .charge_period_descriptions import CHARGE_PERIODS
 from .entity_factory import EntityFactory
+from .h3_load_sensor import LoadPowerDescription
 from .inverter_model_spec import EntitySpec
 from .inverter_model_spec import ModbusAddressesSpec
 from .inverter_model_spec import ModbusAddressSpec
@@ -1342,7 +1343,8 @@ def _h3_current_voltage_power_entities() -> Iterable[EntityFactory]:
     def _load_power(phase: str | None, *, addresses: list[ModbusAddressesSpec]) -> EntityFactory:
         key_suffix = f"_{phase}" if phase is not None else ""
         name_suffix = f" {phase}" if phase is not None else ""
-        return ModbusSensorDescription(
+        return LoadPowerDescription(
+            h3_meter_address={None: 31127, "R": 31129, "S": 31131, "T": 31133}[phase],
             key=f"load_power{key_suffix}",
             addresses=addresses,
             name=f"Load Power{name_suffix}",
