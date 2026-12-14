@@ -17,6 +17,7 @@ from ..entities.modbus_charge_period_sensors import parse_time_value
 from ..entities.modbus_charge_period_sensors import serialize_time_to_value
 from ..modbus_controller import ModbusController
 from ..vendor.pymodbus import ModbusIOException
+from .utils import active_controllers
 from .utils import get_controller_from_friendly_name_or_device_id
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
@@ -106,11 +107,11 @@ _UPDATE_ALL_CHARGE_PERIODS_SCHEMA = vol.Schema(
 )
 
 
-def register(hass: HomeAssistant, controllers: list[ModbusController]) -> None:
+def register(hass: HomeAssistant) -> None:
     """Register the services with HA"""
 
     async def _update_charge_period_callback(service_data: ServiceCall) -> None:
-        await hass.loop.create_task(_update_charge_period(controllers, service_data, hass))
+        await _update_charge_period(active_controllers(hass), service_data, hass)
 
     hass.services.async_register(
         DOMAIN,
@@ -120,7 +121,7 @@ def register(hass: HomeAssistant, controllers: list[ModbusController]) -> None:
     )
 
     async def _update_all_charge_periods_callback(service_data: ServiceCall) -> None:
-        await hass.loop.create_task(_update_all_charge_periods(controllers, service_data, hass))
+        await _update_all_charge_periods(active_controllers(hass), service_data, hass)
 
     hass.services.async_register(
         DOMAIN,
@@ -253,17 +254,12 @@ async def _set_charge_periods(controller: ModbusController, charge_periods: list
             )
         )
 
-    # We expect all of the writes to have a contiguous set of addresses
-    write_values: list[int] = [None] * len(writes)  # type: ignore
-    write_start_address = min(write[0] for write in writes)
-
-    for address, value in writes:
-        i = address - write_start_address
-        assert i < len(write_values)
-        assert write_values[i] is None
-        write_values[i] = value
-
-    assert not any(x for x in write_values if x is None)
+    # Reject gaps and duplicate addresses even when assertions are disabled.
+    writes.sort()
+    write_start_address = writes[0][0]
+    if any(address != write_start_address + i for i, (address, _) in enumerate(writes)):
+        raise HomeAssistantError("Charge period registers must be unique and contiguous")
+    write_values = [value for _, value in writes]
 
     try:
         await controller.write_registers(write_start_address, write_values)

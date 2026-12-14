@@ -7,10 +7,15 @@ from homeassistant.core import ServiceCall
 from homeassistant.core import ServiceResponse
 from homeassistant.core import SupportsResponse
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
 
 from ..common.types import RegisterType
 from ..const import DOMAIN
 from ..modbus_controller import ModbusController
+from .register_validation import register_address
+from .register_validation import register_count
+from .register_validation import validate_span
+from .utils import active_controllers
 from .utils import get_controller_from_friendly_name_or_device_id
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
@@ -20,21 +25,23 @@ _READ_SCHEMA = vol.Schema(
         {
             # Let the value to this be omitted, instead of forcing them to specify ''
             vol.Required("inverter", description="Inverter"): vol.Any(cv.string, None),
-            vol.Required("start_address", description="Start Address"): cv.positive_int,
-            vol.Required("count", description="Values"): cv.positive_int,
+            vol.Required("start_address", description="Start Address"): register_address,
+            vol.Required("count", description="Values"): register_count,
             vol.Required("type", description="Type of register to read"): vol.In(["input", "holding"]),
         },
+        validate_span,
     )
 )
 
 
-def register(hass: HomeAssistant, controllers: list[ModbusController]) -> None:
+def register(hass: HomeAssistant) -> None:
     """Register the service with hass"""
 
     async def _callback(service_data: ServiceCall) -> ServiceResponse:
-        return await hass.async_create_task(_read_service(controllers, service_data, hass))
+        return await _read_service(active_controllers(hass), service_data, hass)
 
-    hass.services.async_register(
+    async_register_admin_service(
+        hass,
         DOMAIN,
         "read_registers",
         _callback,
@@ -48,7 +55,7 @@ async def _read_service(
     service_data: ServiceCall,
     hass: HomeAssistant,
 ) -> ServiceResponse:
-    """Write service"""
+    """Read registers from a loaded inverter."""
     # Support both for backwards compatibility
     inverter_id = service_data.data.get("inverter")
     friendly_name = service_data.data.get("friendly_name")

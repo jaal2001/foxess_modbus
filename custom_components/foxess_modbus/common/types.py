@@ -125,6 +125,7 @@ class RegisterPollType(IntEnum):
 
 
 class HassDataEntry(TypedDict):
+    ready: NotRequired[bool]
     controllers: list["ModbusController"]
     modbus_clients: list["ModbusClient"]
     unload: NotRequired[Callable[[], None]]

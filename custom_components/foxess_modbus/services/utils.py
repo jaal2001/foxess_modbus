@@ -4,9 +4,16 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry
 
+from ..common.types import HassData
 from ..const import DOMAIN
 from ..const import FRIENDLY_NAME
 from ..modbus_controller import ModbusController
+
+
+def active_controllers(hass: HomeAssistant) -> list[ModbusController]:
+    """Never use controllers belonging to a loading or unloading entry."""
+    data: HassData = hass.data.get(DOMAIN, {})
+    return [c for entry in data.values() if entry.get("ready") for c in entry["controllers"]]
 
 
 def get_controller_from_friendly_name_or_device_id(
@@ -27,25 +34,22 @@ def get_controller_from_friendly_name_or_device_id(
     registry = device_registry.async_get(hass)
     device = registry.async_get(device_id)
     if device is not None:
-        identifiers = device.identifiers
-        assert len(identifiers) > 0
-        (parts,) = identifiers
-        # We rely on the format set by ModbusEntityMixin.device_info
-        if len(parts) < 4 or parts[0] != DOMAIN:
+        identifiers = [
+            tuple(str(part) for part in item) for item in device.identifiers if len(item) == 4 and item[0] == DOMAIN
+        ]
+        if len(identifiers) != 1:
             raise HomeAssistantError(
                 f"Device with ID '{device_id}' is not an inverter from the foxess_modbus integration"
             )
-        friendly_name = parts[3]
+        friendly_name = identifiers[0][3]
     else:
         # No? OK, they probably specified a friendly name
         friendly_name = device_id
 
-    modbus_controller = next(
-        (controller for controller in controllers if controller.inverter_details[FRIENDLY_NAME] == friendly_name),
-        None,
-    )
-
-    if modbus_controller is None:
+    matches = [c for c in controllers if c.inverter_details[FRIENDLY_NAME] == friendly_name]
+    if len(matches) > 1:
+        raise HomeAssistantError("Ambiguous inverter target")
+    if not matches:
         friendly_names = ", ".join(f"'{controller.inverter_details[FRIENDLY_NAME]}'" for controller in controllers)
 
         raise HomeAssistantError(
@@ -53,4 +57,4 @@ def get_controller_from_friendly_name_or_device_id(
             f"{friendly_names}"
         )
 
-    return modbus_controller
+    return matches[0]

@@ -15,6 +15,8 @@ from typing import Any
 from homeassistant.components.energy.data import async_get_manager
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 from slugify import slugify
 
 from .client.modbus_client import ModbusClient
@@ -51,11 +53,22 @@ from .services import write_registers_service
 _LOGGER: logging.Logger = logging.getLogger(__package__)
 
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
+    """Register actions once. Each call resolves its currently loaded targets."""
+    _LOGGER.info(STARTUP_MESSAGE)
+    hass.data.setdefault(DOMAIN, HassData())
+    read_registers_service.register(hass)
+    write_registers_service.register(hass)
+    update_charge_period_service.register(hass)
+    websocket_api.register(hass)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up this integration using UI."""
-
-    if DOMAIN not in hass.data:
-        _LOGGER.info(STARTUP_MESSAGE)
 
     # It turns out that HA really doesn't like us mutating the ConfigEntry it passes us!
     # Since we merge in the options etc, do this on a copy.
@@ -115,17 +128,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             clients[client_key] = client
         create_controller(client, inverter)
 
-    read_registers_service.register(hass, controllers)
-    write_registers_service.register(hass, controllers)
-    update_charge_period_service.register(hass, controllers)
-    websocket_api.register(hass)
-
     hass_data: HassData = hass.data[DOMAIN]
     hass_data[entry.entry_id]["controllers"] = controllers
     hass_data[entry.entry_id]["modbus_clients"] = list(clients.values())
     hass_data[entry.entry_id]["unload"] = entry.add_update_listener(async_reload_entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    hass_data[entry.entry_id]["ready"] = True
 
     return True
 
@@ -252,6 +261,8 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Handle removal of an entry."""
+    hass_data: HassData = hass.data[DOMAIN]
+    hass_data[entry.entry_id]["ready"] = False
     unloaded = all(
         await asyncio.gather(
             *[hass.config_entries.async_forward_entry_unload(entry, platform) for platform in PLATFORMS]
@@ -259,7 +270,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     if unloaded:
-        hass_data: HassData = hass.data[DOMAIN]
         controllers = hass_data[entry.entry_id]["controllers"]
         for controller in controllers:
             controller.unload()
@@ -270,13 +280,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass_data[entry.entry_id]["unload"]()
         hass_data.pop(entry.entry_id)
 
+    else:
+        hass_data[entry.entry_id]["ready"] = True
     return unloaded
 
 
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload config entry."""
-    await async_unload_entry(hass, entry)
-    await async_setup_entry(hass, entry)
+    if await async_unload_entry(hass, entry):
+        await async_setup_entry(hass, entry)
 
 
 async def options_update_listener(hass: HomeAssistant, config_entry: ConfigEntry) -> None:

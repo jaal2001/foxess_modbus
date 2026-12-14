@@ -8,10 +8,15 @@ from homeassistant.core import HomeAssistant
 from homeassistant.core import ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
 
 from ..const import DOMAIN
 from ..modbus_controller import ModbusController
 from ..vendor.pymodbus import ModbusIOException
+from .register_validation import register_address
+from .register_validation import register_values
+from .register_validation import validate_span
+from .utils import active_controllers
 from .utils import get_controller_from_friendly_name_or_device_id
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
@@ -30,21 +35,23 @@ _WRITE_SCHEMA = vol.Schema(
             # Let the value to this be omitted, instead of forcing them to specify ''
             vol.Optional("inverter", description="Inverter"): vol.Any(cv.string, None),
             vol.Optional("friendly_name", description="Friendly Name"): cv.string,
-            vol.Required("start_address", description="Start Address"): cv.positive_int,
-            vol.Required("values", description="Values"): cv.string,
+            vol.Required("start_address", description="Start Address"): register_address,
+            vol.Required("values", description="Values"): register_values,
         },
+        validate_span,
         _must_specify_either_interver_or_friendly_name,
     )
 )
 
 
-def register(hass: HomeAssistant, controllers: list[ModbusController]) -> None:
+def register(hass: HomeAssistant) -> None:
     """Register the service with hass"""
 
     async def _callback(service_data: ServiceCall) -> None:
-        await hass.loop.create_task(_write_service(controllers, service_data, hass))
+        await _write_service(active_controllers(hass), service_data, hass)
 
-    hass.services.async_register(
+    async_register_admin_service(
+        hass,
         DOMAIN,
         "write_registers",
         _callback,
@@ -67,7 +74,7 @@ async def _write_service(
 
     try:
         start_address = service_data.data["start_address"]
-        values = service_data.data["values"].split(",")
+        values = service_data.data["values"]
         await controller.write_registers(start_address, values)
     except ModbusIOException as ex:
         _LOGGER.warning(ex, exc_info=True)
