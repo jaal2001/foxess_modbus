@@ -1,5 +1,11 @@
 # FoxESS Modbus fork
 
+## 1.17.2b8
+
+- Respect the entry polling preference and support manual register and site updates. Block new forced modes without automatic watchdog refresh.
+- Use hub and local polling metadata. Migrate legacy inverter keys in place. Take a full Home Assistant backup before installing.
+- Add a separate Home Assistant 2026.12.2 test environment and [quality review](docs/ha-2026-12.md).
+
 ## 1.17.2b7
 
 - Use millisecond socket waits with a monotonic receive deadline for fragmented TCP responses.

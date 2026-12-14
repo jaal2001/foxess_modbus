@@ -61,6 +61,14 @@ For a manual test, back up Home Assistant and disable automatic updates for the 
 
 To add another inverter later, go to Settings > Devices and Services > FoxESS - Modbus > Configure > Add another inverter. If you have more than one inverter, you can remove one from the same menu. Your other inverters and their entities are left unchanged.
 
+### Home Assistant 2026.12 and Beta 8
+
+Create a full Home Assistant backup before upgrading. Beta 8 updates legacy device identifiers in place. Restoring only the old integration directory does not restore the device registry. Keep the existing config entry. See the [compatibility review](docs/ha-2026-12.md).
+
+Automatic polling follows the entry's system option. Disable it only when you want manual reads. Use `homeassistant.update_entity` on a register sensor to refresh its inverter or on the parallel PV power sensor to refresh both. The configured capacity is static. Live parallel totals still expire after three polling intervals without a fresh sample. Explicit register actions remain available to authorized callers.
+
+Force Charge and Force Discharge require automatic polling. A reload clears the local request. An existing command may continue on the inverter until its watchdog expires. End forced operation before upgrading or switching polling off.
+
 ### H3 household power (beta)
 
 In **Configure → Configure existing inverter → Advanced settings**, enable **Use H3 site meter (Manager 1.97)** only on the H3 physically connected to the meter. Leave this off on the slave, even if it reports the same total. This option is off by default and limited to one inverter per entry.
