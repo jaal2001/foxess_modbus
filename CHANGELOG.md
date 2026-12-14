@@ -1,5 +1,12 @@
 # FoxESS Modbus fork
 
+## 1.17.2b7
+
+- Use millisecond socket waits with a monotonic receive deadline for fragmented TCP responses.
+- Pause polling and reject register requests for disabled devices ([upstream #1049](https://github.com/nathanmarlor/foxess_modbus/issues/1049)). Use Home Assistant's per-entry reload lock for rapid options changes ([upstream #192](https://github.com/nathanmarlor/foxess_modbus/issues/192)).
+- Update remote control flags after successful writes and contain periodic write errors. A failed operation still requires a new request. Watchdog durations and power limits are unchanged.
+- Omit raw transport errors from public connection state, repair messages, logbook and register action responses. Debug logs can still contain network details.
+
 ## 1.17.2b6
 
 - Require administrator access for user-initiated raw register actions. Validate addresses, lengths and values before I/O. Internal calls without a user context remain supported.

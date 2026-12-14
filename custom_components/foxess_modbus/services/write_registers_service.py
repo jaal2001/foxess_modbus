@@ -77,5 +77,5 @@ async def _write_service(
         values = service_data.data["values"]
         await controller.write_registers(start_address, values)
     except ModbusIOException as ex:
-        _LOGGER.warning(ex, exc_info=True)
+        _LOGGER.debug("Register write failed", exc_info=True)
         raise HomeAssistantError() from ex

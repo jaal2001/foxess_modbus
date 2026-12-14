@@ -16,6 +16,7 @@ from typing import Iterator
 from homeassistant.components.logbook import async_log_entry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.issue_registry import IssueSeverity
@@ -33,6 +34,7 @@ from .common.unload_controller import UnloadController
 from .const import DOMAIN
 from .const import ENTITY_ID_PREFIX
 from .const import FRIENDLY_NAME
+from .const import INVERTER_CONN
 from .const import INVERTER_MODEL
 from .const import MAX_READ
 from .inverter_profiles import INVERTER_PROFILES
@@ -137,9 +139,14 @@ class ModbusController(EntityController, UnloadController):
         slave: int,
         poll_rate: int,
         max_read: int,
+        *,
+        entry_id: str | None = None,
     ) -> None:
         """Init"""
         self._hass = hass
+        self._entry_id = entry_id
+        self._unloaded = False
+        self._suspended = False
         self._update_listeners: set[ModbusControllerEntity] = set()
         self._data: dict[int, RegisterValue] = {}
         self._client = client
@@ -189,10 +196,42 @@ class ModbusController(EntityController, UnloadController):
     def hass(self) -> HomeAssistant:
         return self._hass
 
+    def unload(self) -> None:
+        self._unloaded = True
+        if self._remote_control_manager is not None:
+            self._remote_control_manager.connection_lost()
+        super().unload()
+
+    @property
+    def device_disabled(self) -> bool:
+        """Check the physical inverter, independently of individual entity settings."""
+        if self._unloaded:
+            return True
+        if self._entry_id is None:
+            return False
+        details = self.inverter_details
+        identifier = (DOMAIN, details[INVERTER_MODEL], details[INVERTER_CONN], details[FRIENDLY_NAME])
+        return any(
+            device.disabled_by is not None and identifier in device.identifiers
+            for device in dr.async_entries_for_config_entry(dr.async_get(self._hass), self._entry_id)
+        )
+
+    def _skip_disabled(self) -> bool:
+        if not self.device_disabled:
+            return False
+        if not self._suspended:
+            self._suspended = True
+            if self._remote_control_manager is not None:
+                self._remote_control_manager.connection_lost()
+            if not self._unloaded:
+                for listener in tuple(self._update_listeners):
+                    listener.is_connected_changed_callback()
+        return True
+
     @property
     def is_connected(self) -> bool:
         # Only tell things we're not connected if we're actually disconnected
-        return self._connection_state == ConnectionState.INITIAL or self._connection_state == ConnectionState.CONNECTED
+        return not self._unloaded and not self._suspended and self._connection_state != ConnectionState.DISCONNECTED
 
     @property
     def current_connection_error(self) -> str | None:
@@ -251,6 +290,8 @@ class ModbusController(EntityController, UnloadController):
 
     async def read_registers(self, start_address: int, num_registers: int, register_type: RegisterType) -> list[int]:
         """Read one of more registers, used by the read_registers_service"""
+        if self._skip_disabled():
+            raise HomeAssistantError("Inverter disabled or unloaded")
         return await self._client.read_registers(start_address, num_registers, register_type, self._slave)
 
     async def write_register(self, address: int, value: int) -> None:
@@ -258,6 +299,8 @@ class ModbusController(EntityController, UnloadController):
 
     async def write_registers(self, start_address: int, values: list[int]) -> None:
         """Write multiple registers"""
+        if self._skip_disabled():
+            raise HomeAssistantError("Inverter disabled or unloaded")
         _LOGGER.debug(
             "Writing registers for %s %s: (%s, %s)",
             self._client,
@@ -269,7 +312,7 @@ class ModbusController(EntityController, UnloadController):
             for i, value in enumerate(values):
                 value = int(value)  # Ensure that we've been given an int
                 if not (_INT16_MIN <= value <= _UINT16_MAX):
-                    raise ValueError(f"Value {value} must be between {_INT16_MIN} and {_UINT16_MAX}")
+                    raise HomeAssistantError(f"Value {value} must be between {_INT16_MIN} and {_UINT16_MAX}")
                 # pymodbus doesn't like negative values
                 if value < 0:
                     value = _UINT16_MAX + value + 1
@@ -288,23 +331,23 @@ class ModbusController(EntityController, UnloadController):
                     changed_addresses.add(address)
             if len(changed_addresses) > 0:
                 self._notify_update(changed_addresses)
+        except HomeAssistantError:
+            raise
         except Exception as ex:
-            # Failed writes are always bad
-            _LOGGER.exception("Failed to write registers")
-            if isinstance(ex, HomeAssistantError):
-                raise
-            # Shown to the user by the entity or service which asked for the write
-            raise HomeAssistantError(f"Failed to write registers at {start_address}: {ex}") from ex
+            _LOGGER.debug("Register write details", exc_info=True)
+            raise HomeAssistantError(f"Error writing registers at {start_address} ({type(ex).__name__})") from ex
 
     async def _refresh(self, _time: datetime) -> None:
         """Refresh modbus data"""
+        if self._skip_disabled():
+            return
         # Make sure that we don't do two refreshes at the same time, if one is too slow
         with _acquire_nonblocking(self._refresh_lock) as acquired:
             if not acquired:
                 _LOGGER.warning(
                     "Aborting refresh of %s %s as a previous refresh is still in progress. Is your poll rate '%s' too "
                     "high?",
-                    self._client,
+                    self.inverter_details[INVERTER_MODEL],
                     self._slave,
                     self._poll_rate,
                 )
@@ -313,6 +356,8 @@ class ModbusController(EntityController, UnloadController):
             exception: Exception | None = None
             try:
                 read_values = await self._read_all_registers()
+                if self._skip_disabled():
+                    return
 
                 # If we made it to here, then all reads succeeded. Write them to _data and notify the sensors.
                 # This avoids recording reads if poll failed partway through (ensuring that we don't record potentially
@@ -352,7 +397,7 @@ class ModbusController(EntityController, UnloadController):
                 )
             except Exception as ex:
                 exception = ex
-                _LOGGER.warning(
+                _LOGGER.debug(
                     "General exception when polling %s %s: %s",
                     self._client,
                     self._slave,
@@ -360,16 +405,22 @@ class ModbusController(EntityController, UnloadController):
                     exc_info=True,
                 )
 
+            if self._skip_disabled():
+                return
             # Do this after recording new values in _data. That way the sensors show the new values when they
             # become available after a disconnection
             if exception is None:
                 self._num_failed_poll_attempts = 0
+                if self._suspended:
+                    self._suspended = False
+                    if self._connection_state != ConnectionState.DISCONNECTED:
+                        await self._notify_is_connected_changed(is_connected=True)
                 if self._connection_state == ConnectionState.INITIAL:
                     self._connection_state = ConnectionState.CONNECTED
                 elif self._connection_state == ConnectionState.DISCONNECTED:
                     _LOGGER.info(
                         "%s %s - poll succeeded: now connected",
-                        self._client,
+                        self.inverter_details[INVERTER_MODEL],
                         self._slave,
                     )
                     self._connection_state = ConnectionState.CONNECTED
@@ -387,16 +438,17 @@ class ModbusController(EntityController, UnloadController):
                     self._remote_control_manager.connection_lost()
                 self._num_failed_poll_attempts += 1
                 if self._num_failed_poll_attempts >= _NUM_FAILED_POLLS_FOR_DISCONNECTION:
+                    public_error = f"Modbus communication failed ({type(exception).__name__})"
                     _LOGGER.warning(
                         "%s %s - %s failed poll attempts: now not connected. Last error: %s",
-                        self._client,
+                        self.inverter_details[INVERTER_MODEL],
                         self._slave,
                         self._num_failed_poll_attempts,
-                        exception,
+                        public_error,
                     )
                     self._connection_state = ConnectionState.DISCONNECTED
-                    self._current_connection_error = str(exception)
-                    self._log_message(f"Connection error: {exception}")
+                    self._current_connection_error = public_error
+                    self._log_message(public_error)
                     issue_registry.async_create_issue(
                         self._hass,
                         domain=DOMAIN,
@@ -407,7 +459,7 @@ class ModbusController(EntityController, UnloadController):
                         translation_key="connection_error",
                         translation_placeholders={
                             "friendly_name": self.inverter_details[FRIENDLY_NAME],
-                            "error": str(exception),
+                            "error": public_error,
                         },
                     )
                     await self._notify_is_connected_changed(is_connected=False)
@@ -430,7 +482,15 @@ class ModbusController(EntityController, UnloadController):
                 )
 
         if exception is None and self._remote_control_manager is not None:
-            await self._remote_control_manager.poll_complete_callback()
+            try:
+                await self._remote_control_manager.poll_complete_callback()
+            except HomeAssistantError:
+                # The manager has invalidated the forced command. Do not retry it.
+                _LOGGER.warning(
+                    "Remote control update failed for %s. A new request is required.",
+                    self.inverter_details[INVERTER_MODEL],
+                )
+                _LOGGER.debug("Remote control failure details", exc_info=True)
 
     def _log_message(self, message: str) -> None:
         friendly_name = self.inverter_details[FRIENDLY_NAME]
@@ -507,7 +567,7 @@ class ModbusController(EntityController, UnloadController):
         read_values: list[tuple[int, Iterable[int | None]]] = []
 
         read_ranges = self._create_read_ranges(
-            self._max_read, is_initial_connection=self._connection_state != ConnectionState.CONNECTED
+            self._max_read, is_initial_connection=self._suspended or self._connection_state != ConnectionState.CONNECTED
         )
         for start_address, num_reads in read_ranges:
             _LOGGER.debug(
@@ -518,12 +578,7 @@ class ModbusController(EntityController, UnloadController):
                 num_reads,
             )
             try:
-                reads = await self._client.read_registers(
-                    start_address,
-                    num_reads,
-                    self._connection_type_profile.register_type,
-                    self._slave,
-                )
+                reads = await self.read_registers(start_address, num_reads, self._connection_type_profile.register_type)
                 read_values.append((start_address, reads))
 
             except ModbusClientFailedError as ex:
@@ -563,9 +618,7 @@ class ModbusController(EntityController, UnloadController):
             start_address,
             num_reads,
         )
-        reads = await self._client.read_registers(
-            start_address, num_reads, self._connection_type_profile.register_type, self._slave
-        )
+        reads = await self.read_registers(start_address, num_reads, self._connection_type_profile.register_type)
         assert len(reads) == num_reads
         return reads
 
@@ -580,7 +633,7 @@ class ModbusController(EntityController, UnloadController):
         if address in self._data:
             _LOGGER.warning(
                 "%s %s: register %s is invalid",
-                self._client,
+                self.inverter_details[INVERTER_MODEL],
                 self._slave,
                 address,
             )
@@ -728,7 +781,7 @@ class ModbusController(EntityController, UnloadController):
             _LOGGER.error("Did not recognise inverter model '%s' (%s)", full_model, register_values)
             raise UnsupportedInverterError(full_model)
         except Exception as ex:
-            _LOGGER.exception("Autodetect: failed to connect to (%s)", client)
+            _LOGGER.debug("Autodetect: failed to connect to (%s)", client, exc_info=True)
             raise AutoconnectFailedError(spy_handler.records) from ex
         finally:
             pymodbus_logger.removeHandler(spy_handler)

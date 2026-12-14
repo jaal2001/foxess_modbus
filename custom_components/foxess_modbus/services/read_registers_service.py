@@ -76,8 +76,8 @@ async def _read_service(
             response_values[start_address + i] = values[i]
         response["values"] = response_values
     except Exception as ex:
-        _LOGGER.warning(ex, exc_info=True)
-        response["error"] = str(ex)
+        _LOGGER.debug("Register read failed", exc_info=True)
+        response["error"] = f"Register read failed ({type(ex).__name__})"
 
     if service_data.return_response:
         return response

@@ -90,6 +90,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             inverter[MODBUS_SLAVE],
             inverter[POLL_RATE],
             inverter[MAX_READ],
+            entry_id=entry.entry_id,
         )
         controllers.append(controller)
 
@@ -287,10 +288,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload config entry."""
-    if await async_unload_entry(hass, entry):
-        await async_setup_entry(hass, entry)
-
-
-async def options_update_listener(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
-    """Handle options update."""
-    await hass.config_entries.async_reload(config_entry.entry_id)
+    # Use Home Assistant's per-entry setup lock for concurrent option changes.
+    await hass.config_entries.async_reload(entry.entry_id)

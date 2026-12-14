@@ -332,12 +332,12 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
                 await self._write_register(self._addresses.work_mode, fallback_work_mode_value)
 
         if not self._remote_control_enabled:
-            self._remote_control_enabled = True
             timeout = self._poll_rate * 2
 
             # We can't do multi-register writes to these registers
             await self._write_register(self._addresses.timeout_set, timeout)
             await self._write_register(self._addresses.remote_enable, 1)
+            self._remote_control_enabled = True
 
     async def _disable_remote_control(self, work_mode: WorkMode | None = None) -> None:
         # The strategy periods feature of the foxess app use the remote control register internally. If we disable
@@ -346,8 +346,8 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
         # If we did have it enabled, but then restarted, then we just need to let the watchdog catch it.
 
         if self._remote_control_enabled:
-            self._remote_control_enabled = False
             await self._write_register(self._addresses.remote_enable, 0)
+            self._remote_control_enabled = False
 
         # This might not be available, e.g. on H1 LAN
         if (

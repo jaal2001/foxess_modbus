@@ -138,3 +138,38 @@ async def test_first_failed_poll_disarms_before_disconnect_threshold(hass: HomeA
             client.write_registers.assert_not_awaited()
     finally:
         controller.unload()
+
+
+async def test_remote_flags_follow_acknowledgements() -> None:
+    controller, manager = _manager()
+    states: list[tuple[int, int, bool]] = []
+
+    async def record(address: int, value: int) -> None:
+        states.append((address, value, manager._remote_control_enabled))  # noqa: SLF001
+
+    controller.write_register.side_effect = record
+    await manager.set_mode(RemoteControlMode.FORCE_CHARGE)
+    assert states[-2:] == [(44001, 20, False), (44000, 1, False)]
+    assert manager._remote_control_enabled  # noqa: SLF001
+    await manager.set_mode(RemoteControlMode.DISABLE)
+    assert states[-1] == (44000, 0, True)
+    assert not manager._remote_control_enabled  # noqa: SLF001
+
+
+@pytest.mark.parametrize("fail_at", [44001, 44000])
+async def test_remote_setup_failure_stops_sequence(fail_at: int) -> None:
+    controller, manager = _manager()
+
+    async def fail(address: int, _value: int) -> None:
+        if address == fail_at:
+            raise HomeAssistantError("Simulated failure")
+
+    controller.write_register.side_effect = fail
+    with pytest.raises(HomeAssistantError):
+        await manager.set_mode(RemoteControlMode.FORCE_DISCHARGE)
+    assert not manager._remote_control_enabled  # noqa: SLF001
+    assert manager.mode == RemoteControlMode.DISABLE
+    controller.write_register.reset_mock()
+    await manager.poll_complete_callback()
+    controller.write_register.assert_not_called()
+    controller.write_registers.assert_not_called()

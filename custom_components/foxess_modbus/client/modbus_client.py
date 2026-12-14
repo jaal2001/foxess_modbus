@@ -151,7 +151,7 @@ class ModbusClient:
                 "https://github.com/nathanmarlor/foxess_modbus/wiki"
             )
             # ModbusController only logs this as debug. Make this a bit clearer so people spot and fix this
-            _LOGGER.warning(message)
+            _LOGGER.warning("Unexpected Modbus response type %s for slave %s", type(response).__name__, slave)
             raise ModbusClientFailedError(
                 message,
                 self,

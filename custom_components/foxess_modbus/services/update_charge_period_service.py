@@ -264,5 +264,5 @@ async def _set_charge_periods(controller: ModbusController, charge_periods: list
     try:
         await controller.write_registers(write_start_address, write_values)
     except ModbusIOException as ex:
-        _LOGGER.warning(ex, exc_info=True)
+        _LOGGER.debug("Register write failed", exc_info=True)
         raise HomeAssistantError() from ex

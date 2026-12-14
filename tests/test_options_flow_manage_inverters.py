@@ -1166,3 +1166,47 @@ async def test_parallel_site_opt_in(hass: HomeAssistant, fake_clients: FakeModbu
     assert fake_clients.write_calls == []
     await hass.config_entries.async_unload(ENTRY_ID)
     await hass.async_block_till_done()
+
+
+async def test_rapid_option_updates_leave_one_live_client(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_clients: FakeModbusClients
+) -> None:
+    before = _entity_snapshot(hass, ENTRY_ID)
+    for interval in (12, 14, 16, 18):
+        options = copy.deepcopy(ENTRY_OPTIONS)
+        options[INVERTERS][EXISTING_INVERTER_ID]["poll_rate"] = interval
+        hass.config_entries.async_update_entry(loaded_entry, options=options)
+    await hass.async_block_till_done()
+    assert loaded_entry.state is ConfigEntryState.LOADED
+    assert _entity_snapshot(hass, ENTRY_ID) == before
+    controllers = hass.data[DOMAIN][ENTRY_ID]["controllers"]
+    assert len(controllers) == 1
+    assert controllers[0].inverter_details["poll_rate"] == 18
+    assert len(fake_clients.created) >= 2
+    for _, _, client in fake_clients.created[:-1]:
+        client.close.assert_awaited_once()
+    fake_clients.created[-1][2].close.assert_not_awaited()
+    assert not fake_clients.write_calls
+
+
+async def test_device_registry_disable_survives_reload(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_clients: FakeModbusClients
+) -> None:
+    registry = dr.async_get(hass)
+    (device,) = dr.async_entries_for_config_entry(registry, loaded_entry.entry_id)
+    registry.async_update_device(device.id, disabled_by=dr.DeviceEntryDisabler.USER)
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_reload(ENTRY_ID)
+    await hass.async_block_till_done()
+    controller = hass.data[DOMAIN][ENTRY_ID]["controllers"][0]
+    assert controller.device_disabled
+    client = fake_clients.created[-1][2]
+    client.read_registers.reset_mock()
+    await controller._refresh(None)  # noqa: SLF001
+    client.read_registers.assert_not_called()
+    client.write_registers.assert_not_called()
+    registry.async_update_device(device.id, disabled_by=None)
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_reload(ENTRY_ID)
+    await hass.async_block_till_done()
+    assert not hass.data[DOMAIN][ENTRY_ID]["controllers"][0].device_disabled

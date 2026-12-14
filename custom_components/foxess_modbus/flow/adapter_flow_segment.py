@@ -9,7 +9,6 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import selector
 
 from ..client.modbus_client import ModbusClient
-from ..client.modbus_client import ModbusClientFailedError
 from ..common.exceptions import AutoconnectFailedError
 from ..common.exceptions import UnsupportedInverterError
 from ..common.types import ConnectionType
@@ -295,19 +294,7 @@ class AdapterFlowSegment:
                 error_placeholders={"not_supported_model": ex.full_model},
             ) from ex
         except AutoconnectFailedError as ex:
-
-            def get_details(ex: AutoconnectFailedError, use_exception: bool) -> str:
-                if ex.log_records:
-                    parts = []
-                    if use_exception:
-                        parts.append(str(ex.__cause__))
-                    parts.extend({record.message for record in ex.log_records})
-                    result = "; ".join(parts)
-                else:
-                    # Oh. Fall back
-                    result = str(ex.__cause__)
-                return result
-
+            details = type(ex.__cause__ or ex).__name__
             if isinstance(ex.__cause__, ConnectionException):
                 # Mainly TCP timeouts. The actual exception message dosen't contain anything interesting here
                 raise ValidationFailedError(
@@ -318,7 +305,7 @@ class AdapterFlowSegment:
                             else "unable_to_connect_to_adapter"
                         )
                     },
-                    error_placeholders={"error_details": get_details(ex, False)},
+                    error_placeholders={"error_details": details},
                 ) from ex
 
             if isinstance(ex.__cause__, ModbusIOException):
@@ -329,27 +316,6 @@ class AdapterFlowSegment:
                             "unable_to_communicate_with_inverter"
                             if adapter.connection_type == ConnectionType.LAN
                             else "adapter_unable_to_communicate_with_inverter"
-                        )
-                    },
-                    error_placeholders={"error_details": get_details(ex, True)},
-                ) from ex
-
-            if isinstance(ex.__cause__, ModbusClientFailedError):
-                # This happens for things like UDP timeouts, inverter not connected to adapter, etc.
-                # Annoyingly everything *seems* to come through as a ModbusIOException, so we can't tell exactly
-                # what's going on. The error message here isn't useful to us. However, if it's got a __cause__ that can
-                # be interesting, and if it doesn't the .response is useful
-                client_failed_ex = ex.__cause__
-                detail_parts = [str(client_failed_ex.response)]
-                detail_parts.extend(record.message for record in ex.log_records)
-                details = "; ".join(detail_parts)
-
-                raise ValidationFailedError(
-                    {
-                        "base": (
-                            "other_inverter_error"
-                            if adapter.connection_type == ConnectionType.LAN
-                            else "other_adapter_error"
                         )
                     },
                     error_placeholders={"error_details": details},
@@ -363,7 +329,7 @@ class AdapterFlowSegment:
                         else "other_adapter_error"
                     )
                 },
-                error_placeholders={"error_details": get_details(ex, True)},
+                error_placeholders={"error_details": details},
             ) from ex
 
     def _validate_hostname(self, host: str) -> None:
