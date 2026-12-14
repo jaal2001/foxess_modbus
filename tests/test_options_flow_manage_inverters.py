@@ -191,7 +191,12 @@ async def _start_add_inverter(hass: HomeAssistant, entry_id: str) -> ConfigFlowR
     result: ConfigFlowResult = await hass.config_entries.options.async_init(entry_id)
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "init"
-    assert result["menu_options"] == ["select_inverter", "add_inverter", "battery_setup"]
+    entry = hass.config_entries.async_get_entry(entry_id)
+    assert entry is not None
+    expected_menu = ["select_inverter", "add_inverter"]
+    if entry.state is ConfigEntryState.LOADED:
+        expected_menu.append("battery_setup")
+    assert result["menu_options"] == expected_menu
 
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "add_inverter"})
     assert result["type"] is FlowResultType.FORM
@@ -1314,6 +1319,20 @@ async def test_bms_setup_is_one_shot(hass: HomeAssistant, fake_clients: FakeModb
     expected = states()
     assert expected[enabled] is None
     assert all(expected[k] is er.RegistryEntryDisabler.USER for k in target - {enabled})
+    if both:
+        # Adding the first battery also creates the five site-level battery metrics.
+        expected.update(
+            {
+                f"sensor.foxess_parallel_system_{key}": None
+                for key in (
+                    "battery_charging_power",
+                    "battery_discharging_power",
+                    "battery_state_of_charge",
+                    "estimated_stored_energy",
+                    "configured_battery_capacity",
+                )
+            }
+        )
     for cap in (5, 0):
         flow = await hass.config_entries.options.async_init(ENTRY_ID)
         form = await configure(flow["flow_id"], {"next_step_id": "parallel_site"})
