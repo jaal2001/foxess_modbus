@@ -1,5 +1,11 @@
 # FoxESS Modbus fork
 
+## 1.17.2b6
+
+- Require administrator access for user-initiated raw register actions. Validate addresses, lengths and values before I/O. Internal calls without a user context remain supported.
+- Resolve active controllers for each action. Reject stale or ambiguous targets and invalid charge period layouts.
+- Pin workflow actions, validate version tags and publish a SHA-256 file. Add an offline integrity check for the unchanged vendored pymodbus package.
+
 ## 1.17.2b5
 
 - [#1355](https://github.com/nathanmarlor/foxess_modbus/issues/1355). Clear the pending forced mode on a failed poll or remote write. Recovery requires a fresh command. An existing inverter command may persist until its watchdog expires.

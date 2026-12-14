@@ -91,6 +91,12 @@ If your inverter supports setting charge periods, you can install the [Charge Pe
 
 ## Services
 
+### Register action access
+
+From 1.17.2b6, calls to `read_registers` and `write_registers` carrying a Home Assistant user ID require an administrator. Home Assistant internal calls without a user ID remain allowed. Review scripts and automations that expose these actions to other users. Standard entities and charge period actions retain their existing permissions. Only loaded physical inverters can be selected.
+
+Use decimal addresses from 0 to 65535. A read covers 1 to 125 registers and a write contains 1 to 123 comma-separated integers from -32768 to 65535. The last address must also fit. Device and adapter limits may be lower. Invalid requests are rejected before communication.
+
 ### Read Registers
 
 The `foxess_modbus.read_registers` action reads one or more input or holding registers for debugging. Specify the inverter, start address, register count and register type (`input` or `holding`). The action returns a `values` mapping of register addresses to their values, or an `error` message if the read fails.
