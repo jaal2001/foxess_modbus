@@ -12,24 +12,31 @@ jobs:
     name: Create release
     runs-on: ubuntu-latest
     steps:
+      - name: Validate release version
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+[.][0-9]+[.][0-9]+(b[0-9]+)?$ ]] || exit 1
       - name: Create release
         id: create_release
-        uses: release-drafter/release-drafter@v7.10.0
+        uses: release-drafter/release-drafter@978bb0b30c5ee8cdd332ced253758157150d43f0 # v7.10.0
         with:
           name: ${{ github.ref_name }}
           tag: ${{ github.ref_name }}
           version: ${{ github.ref_name }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/checkout@v6.0.3
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
       - name: Patch manifest and zip
         run: |
-          TAG=${{ github.ref_NAME }}
           cd custom_components/foxess_modbus/
-          jq ".version=\"${TAG#v}\"" manifest.json > manifest.json.tmp
+          jq --arg version "${GITHUB_REF_NAME#v}" '.version = $version' manifest.json > manifest.json.tmp
           mv manifest.json.tmp manifest.json
           zip ../../foxess_modbus.zip -r ./
-      - name: Upload release asset
-        run: gh release upload "${{ github.ref_name }}" foxess_modbus.zip --clobber
+          cd ../..
+          sha256sum foxess_modbus.zip > foxess_modbus.zip.sha256
+      - name: Upload release assets
+        run: gh release upload "$GITHUB_REF_NAME" foxess_modbus.zip foxess_modbus.zip.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
