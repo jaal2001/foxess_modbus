@@ -1,9 +1,11 @@
 """Read-only preview for explicitly configured parallel inverter systems. Observe only existing sensor subscriptions."""
 
 import asyncio
+import re
 from asyncio import TimerHandle
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
 from math import fsum
 from math import isfinite
 from typing import Any
@@ -13,10 +15,11 @@ from homeassistant.components.sensor import SensorEntity
 from homeassistant.components.sensor import SensorEntityDescription
 from homeassistant.core import callback
 from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.util import dt as dt_util
 
 from ..common.entity_controller import EntityController
 from ..common.entity_controller import ModbusControllerEntity
-from ..common.types import InverterModel
+from ..common.types import PARALLEL_MODELS
 from ..const import DOMAIN
 from ..const import H3_METER
 from ..const import INVERTER_BASE
@@ -71,7 +74,15 @@ def energy(key: str, name: str) -> SensorEntityDescription:
 
 
 SITE_METRICS = (
-    (power("pv_power", "Solar power (preview)"), ("pv1_power", "pv2_power")),
+    (power("pv_power", "Solar power (preview)"), ()),
+    (energy("solar_energy_today", "Solar energy today"), ("solar_energy_today",)),
+    (energy("solar_energy_total", "Solar energy total"), ("solar_energy_total",)),
+    (energy("total_yield_today", "Total yield today"), ("total_yield_today",)),
+    (energy("total_yield_total", "Total yield total"), ("total_yield_total",)),
+    (energy("battery_charge_today", "Battery charge today"), ("battery_charge_today",)),
+    (energy("battery_charge_total", "Battery charge total"), ("battery_charge_total",)),
+    (energy("battery_discharge_today", "Battery discharge today"), ("battery_discharge_today",)),
+    (energy("battery_discharge_total", "Battery discharge total"), ("battery_discharge_total",)),
     (power("inverter_power", "Inverter AC power (preview)"), ("inv_power_R", "inv_power_S", "inv_power_T")),
     (power("battery_charge", "Battery charging power"), ("battery_charge",)),
     (power("battery_discharge", "Battery discharging power"), ("battery_discharge",)),
@@ -95,6 +106,10 @@ class SiteMember:
     controller: EntityController
     sensors: Mapping[str, ModbusSensor]
 
+    def pv_keys(self) -> tuple[str, ...]:
+        """Match individual MPPT measurements only, never the derived PV total."""
+        return tuple(key for key in self.sensors if re.fullmatch(r"pv[1-9][0-9]*_power", key))
+
 
 class _Watch(ModbusControllerEntity):
     """Observe completed polls without adding registers or depending on entity names."""
@@ -107,6 +122,7 @@ class _Watch(ModbusControllerEntity):
         self.timeout: TimerHandle | None = None
         self.ready = False
         self.active = True
+        self.day: date | None = None
 
     @property
     def addresses(self) -> list[int]:
@@ -123,6 +139,7 @@ class _Watch(ModbusControllerEntity):
         if self.timeout:
             self.timeout.cancel()
         self.timeout = self.owner.hass.loop.call_later(3 * self.controller.inverter_details[POLL_RATE], self._expire)
+        self.day = dt_util.now().date()
         self.ready = True
         self.owner.refresh()
 
@@ -153,18 +170,20 @@ class SiteSensor(SensorEntity):
         description: SensorEntityDescription,
         members: Mapping[str, SiteMember],
         capacities: Mapping[str, float],
-        keys: tuple[str, ...],
+        keys: Mapping[str, tuple[str, ...]],
     ) -> None:
         self.entity_description = description
         self._attr_unique_id = f"site:{entry_id}:{description.key}"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, f"site:{entry_id}")}, name="FoxESS Parallel System")
         self._capacity = fsum(capacities.values())
-        self._watches = [_Watch(self, member, keys) for member in members.values()] if keys else []
+        self._watches = [_Watch(self, members[i], inputs) for i, inputs in keys.items() if inputs]
         self._sources = tuple(
-            SiteSource(f"{identifier}:{key}", capacities[identifier]) for identifier in members for key in keys
+            SiteSource(f"{identifier}:{key}", capacities[identifier])
+            for identifier, inputs in keys.items()
+            for key in inputs
         )
-        self._attr_available = not keys
-        self._attr_native_value = self._capacity if not keys else None
+        self._attr_available = not self._watches
+        self._attr_native_value = self._capacity if not self._watches else None
 
     async def async_update(self) -> None:
         """Read the contributing inverters together on a manual refresh."""
@@ -183,7 +202,10 @@ class SiteSensor(SensorEntity):
     @callback
     def refresh(self) -> None:
         values = []
+        today = dt_util.now().date() if self.entity_description.key.endswith("_today") else None
         for watch in self._watches:
+            if today is not None and watch.day != today:
+                break
             if not watch.ready or not watch.controller.is_connected:
                 break
             for source in watch.sources:
@@ -207,7 +229,7 @@ def site_sensors(entry_id: str, options: Mapping[str, Any], members: Mapping[str
     endpoints = set()
     for identifier, member in members.items():
         details = member.controller.inverter_details
-        if details[INVERTER_BASE] != InverterModel.H3 or bool(details.get(H3_METER)) != (
+        if details[INVERTER_BASE] not in PARALLEL_MODELS or bool(details.get(H3_METER)) != (
             identifier == options["master"]
         ):
             return []
@@ -220,6 +242,12 @@ def site_sensors(entry_id: str, options: Mapping[str, Any], members: Mapping[str
     sensors = []
     for description, keys in SITE_METRICS:
         participants = batteries if description.key.startswith("battery_") else members
-        if participants and all(set(keys) <= member.sensors.keys() for member in participants.values()):
-            sensors.append(SiteSensor(entry_id, description, participants, capacities, keys))
+        inputs = {
+            identifier: member.pv_keys() if description.key == "pv_power" else keys
+            for identifier, member in participants.items()
+        }
+        if description.key == "pv_power" and not all(inputs.values()):
+            continue
+        if participants and all(set(inputs[i]) <= member.sensors.keys() for i, member in participants.items()):
+            sensors.append(SiteSensor(entry_id, description, participants, capacities, inputs))
     return sensors

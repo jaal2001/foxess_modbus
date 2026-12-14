@@ -1165,7 +1165,7 @@ async def test_parallel_site_opt_in(hass: HomeAssistant, fake_clients: FakeModbu
         assert all(after[key] == value for key, value in before.items())
         if enabled:
             assert entry.options["parallel_site"]["capacities"] == {SECOND_INVERTER_ID: 8.64, EXISTING_INVERTER_ID: 0}
-            assert len(set(after) - set(before)) == 7
+            assert len(set(after) - set(before)) == 15
             assert all(uid.startswith(f"site:{ENTRY_ID}:") for _, uid in set(after) - set(before))
         else:
             assert "parallel_site" not in entry.options
@@ -1320,7 +1320,7 @@ async def test_bms_setup_is_one_shot(hass: HomeAssistant, fake_clients: FakeModb
     assert expected[enabled] is None
     assert all(expected[k] is er.RegistryEntryDisabler.USER for k in target - {enabled})
     if both:
-        # Adding the first battery also creates the five site-level battery metrics.
+        # Adding the first battery also creates the nine site-level battery metrics.
         expected.update(
             {
                 f"sensor.foxess_parallel_system_{key}": None
@@ -1330,6 +1330,10 @@ async def test_bms_setup_is_one_shot(hass: HomeAssistant, fake_clients: FakeModb
                     "battery_state_of_charge",
                     "estimated_stored_energy",
                     "configured_battery_capacity",
+                    "battery_charge_today",
+                    "battery_charge_total",
+                    "battery_discharge_today",
+                    "battery_discharge_total",
                 )
             }
         )

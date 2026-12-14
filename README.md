@@ -79,7 +79,7 @@ Upgrading from Beta 9 preserves existing entity settings. The previous automatic
 
 ### H3 household power (beta)
 
-In **Configure → Configure existing inverter → Advanced settings**, enable **Use H3 site meter (Manager 1.97)** only on the H3 physically connected to the meter. Leave this off on the slave, even if it reports the same total. This option is off by default and limited to one inverter per entry.
+In **Configure → Configure existing inverter → Advanced settings**, enable **Inverter connected to the shared meter** only on the inverter physically connected to the meter. See [parallel power and energy sensors](docs/site-preview.md). Leave this off on the slave, even if it reports the same total. This option is off by default and limited to one inverter per entry.
 
 With the current H3 profile, the first poll checks Manager register 30018. Only 1.97 selects 31127 for total load and 31129/31131/31133 for R/S/T. Allow a second poll for the new readings. The existing phase IDs are preserved. Other versions keep the old phase mapping. Disable the option to revert. The new load power sensor measures kW. The existing load energy counter remains in kWh. Verify against an independent meter before relying on these readings.
 

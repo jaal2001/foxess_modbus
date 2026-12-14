@@ -1,5 +1,6 @@
 """Exercise the parallel sensor lifecycle and partial measurements."""
 
+from datetime import timedelta
 from math import inf
 from math import nan
 from unittest.mock import MagicMock
@@ -7,6 +8,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 
 from custom_components.foxess_modbus.entities.site_sensor import SiteMember
 from custom_components.foxess_modbus.entities.site_sensor import SiteSensor
@@ -124,3 +126,77 @@ async def test_partial_power_unavailable(hass: HomeAssistant) -> None:
         for sensor in sensors.values():
             await sensor.async_will_remove_from_hass()
             assert all(not watch.active for watch in sensor._watches)  # noqa: SLF001
+
+
+@pytest.mark.parametrize(("model", "count"), [("H3", 2), ("H3_SMART", 3), ("H3_SMART", 4), ("H3_PRO", 6)])
+async def test_dynamic_strings(hass: HomeAssistant, model: str, count: int) -> None:
+    first, second = _member("a", True), _member("b", False)
+    second.controller.inverter_details["inverter_base"] = model
+    inputs = dict(second.sensors)
+    for n in range(3, count + 1):
+        inputs[f"pv{n}_power"] = MagicMock(addresses=[n + 10], native_value=0.25, available=True)
+    inputs["pv_power_now"] = MagicMock(native_value=500, available=True)
+    inputs["pv1_energy_total"] = MagicMock(native_value=600, available=True)
+    inputs["pv1_voltage"] = MagicMock(native_value=700, available=True)
+    members = {"a": first, "b": SiteMember(second.controller, inputs)}
+    opts = {"master": "a", "capacities": {"a": 0, "b": 0}}
+    pv = next(x for x in site_sensors("entry", opts, members) if x.entity_description.key == "pv_power")
+    pv.hass = hass
+    with patch.object(SiteSensor, "async_write_ha_state"):
+        await pv.async_added_to_hass()
+        for watch in pv._watches:  # noqa: SLF001
+            watch.update_callback(set(range(20)))
+        await hass.async_block_till_done()
+        assert pv.native_value == 0.25 * (2 + count)
+        setattr(inputs[f"pv{count}_power"], "native_value", None)  # noqa: B010
+        pv.refresh()
+        assert not pv.available
+        await pv.async_will_remove_from_hass()
+
+
+@pytest.mark.parametrize("peer_capacity", [0, 10])
+async def test_energy_counters(hass: HomeAssistant, peer_capacity: int) -> None:
+    keys = [
+        "solar_energy_today",
+        "solar_energy_total",
+        "total_yield_today",
+        "total_yield_total",
+        "battery_charge_today",
+        "battery_charge_total",
+        "battery_discharge_today",
+        "battery_discharge_total",
+    ]
+    members = {}
+    for i, host in enumerate(("a", "b")):
+        m = _member(host, i == 0)
+        readings = {
+            **m.sensors,
+            **{
+                k: MagicMock(native_value=(i + 1) * (n + 1), addresses=[20 + n], available=True)
+                for n, k in enumerate(keys)
+            },
+        }
+        members[host] = SiteMember(m.controller, readings)
+    options = {"master": "a", "capacities": {"a": 8.64, "b": peer_capacity}}
+    sensors = {s.entity_description.key: s for s in site_sensors("entry", options, members)}
+    assert len(sensors) == 15
+    with patch.object(SiteSensor, "async_write_ha_state"):
+        for n, key in enumerate(keys):
+            sensor = sensors[key]
+            sensor.hass = hass
+            await sensor.async_added_to_hass()
+            for watch in sensor._watches:  # noqa: SLF001
+                watch.update_callback({20 + n})
+        await hass.async_block_till_done()
+        for n, key in enumerate(keys):
+            sensor = sensors[key]
+            assert sensor.native_unit_of_measurement == "kWh"
+            assert sensor.native_value == (n + 1) * (1 if not peer_capacity and key.startswith("battery_") else 3)
+        today = sensors["solar_energy_today"]
+        today._watches[0].day = dt_util.now().date() - timedelta(days=1)  # noqa: SLF001
+        today.refresh()
+        assert not today.available
+        sensors["solar_energy_total"]._watches[1]._expire()  # noqa: SLF001
+        assert not sensors["solar_energy_total"].available
+        for key in keys:
+            await sensors[key].async_will_remove_from_hass()

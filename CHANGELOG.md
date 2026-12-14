@@ -1,5 +1,10 @@
 # FoxESS Modbus fork
 
+## 1.17.2b11
+
+- Add daily and lifetime solar, yield, battery charge and battery discharge counters to the optional parallel preview. Use existing native kWh readings. Keep long-term statistics off during validation.
+- Discover PV inputs per inverter. Allow H3 Smart and H3 Pro in parallel pairs without changing load register selection or inverter controls.
+
 ## 1.17.2b10
 
 - Replace automatic BMS sensor management with a single optional selection across inverters. Existing registry choices survive upgrades, reloads and capacity changes.

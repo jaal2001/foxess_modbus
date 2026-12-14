@@ -74,6 +74,9 @@ class InverterModel(StrEnum):
     WEG_SIW200H_US = "WEG_SIW200H_US"
 
 
+PARALLEL_MODELS = frozenset({InverterModel.H3, InverterModel.H3_SMART, InverterModel.H3_PRO})
+
+
 class Inv(Flag):
     """
     An InverterModel and connection type (and, maybe in the future, things like manager version) are together mapped to

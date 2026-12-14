@@ -4,6 +4,7 @@ import logging
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .common.types import FoxConfigEntry
@@ -25,9 +26,7 @@ _LOGGER = logging.getLogger(__package__)
 PARALLEL_UPDATES = 0
 
 
-async def async_setup_entry(
-    _hass: HomeAssistant, entry: FoxConfigEntry, async_add_devices: AddEntitiesCallback
-) -> None:
+async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry, async_add_devices: AddEntitiesCallback) -> None:
     """Setup sensor platform."""
 
     controllers = entry.runtime_data["controllers"]
@@ -45,10 +44,19 @@ async def async_setup_entry(
         # because it can't find the sensor it depends on. See https://github.com/nathanmarlor/foxess_modbus/issues/886
         direct = create_entities(SensorEntity, controller, filter_depends_on_other_entites=False)
         if PARALLEL_SITE in entry.options:
-            members[identifier] = SiteMember(
-                controller,
-                {sensor.entity_description.key: sensor for sensor in direct if isinstance(sensor, ModbusSensor)},
-            )
+            registry = er.async_get(hass)
+            inputs = {}
+            for sensor in direct:
+                if not isinstance(sensor, ModbusSensor):
+                    continue
+                key = sensor.entity_description.key
+                # A user can disable a spare input. Never infer absence from a zero or a failed read.
+                if key.startswith("pv") and key.endswith("_power"):
+                    row = registry.async_get(sensor.entity_id)
+                    if row and row.unique_id == sensor.unique_id and row.disabled_by is er.RegistryEntryDisabler.USER:
+                        continue
+                inputs[key] = sensor
+            members[identifier] = SiteMember(controller, inputs)
         battery_sensors[identifier] = {sensor.unique_id for sensor in direct if isinstance(sensor, ModbusBatterySensor)}
         async_add_devices(direct)
         async_add_devices(create_entities(SensorEntity, controller, filter_depends_on_other_entites=True))

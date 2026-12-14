@@ -10,7 +10,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import selector
 
-from ..common.types import InverterModel
+from ..common.types import PARALLEL_MODELS
 from ..const import ADAPTER_ID
 from ..const import CONFIG_ENTRY_TITLE
 from ..const import DOMAIN
@@ -118,7 +118,7 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
         if (
             len(inverters) != 2
             or len(masters) != 1
-            or any(item[INVERTER_BASE] != InverterModel.H3 for item in inverters.values())
+            or any(item[INVERTER_BASE] not in PARALLEL_MODELS for item in inverters.values())
         ):
             return None
         return masters[0], next(key for key in inverters if key != masters[0])
@@ -411,7 +411,7 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
         _, options, combined_config_options = self._config_for_inverter(self._selected_inverter_id)
 
         current_adapter = ADAPTERS[combined_config_options[ADAPTER_ID]]
-        is_h3 = combined_config_options[INVERTER_BASE] == InverterModel.H3
+        is_h3 = combined_config_options[INVERTER_BASE] in PARALLEL_MODELS
 
         async def body(user_input: dict[str, Any]) -> ConfigFlowResult:
             if is_h3 and user_input.get(H3_METER):
