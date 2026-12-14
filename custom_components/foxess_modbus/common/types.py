@@ -11,6 +11,8 @@ from typing import NotRequired
 from typing import TypeAlias
 from typing import TypedDict
 
+from homeassistant.config_entries import ConfigEntry
+
 if TYPE_CHECKING:
     from ..client.modbus_client import ModbusClient
     from ..modbus_controller import ModbusController
@@ -131,4 +133,4 @@ class HassDataEntry(TypedDict):
     unload: NotRequired[Callable[[], None]]
 
 
-HassData: TypeAlias = dict[str, HassDataEntry]
+FoxConfigEntry: TypeAlias = ConfigEntry[HassDataEntry]

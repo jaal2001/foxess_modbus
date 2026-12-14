@@ -71,6 +71,10 @@ class ModbusBatterySensor(ModbusSensor):
 
         self._bms_connect_state_address = bms_connect_state_address
 
+    def disable_by_default(self) -> None:
+        """Register a new sensor disabled without deleting its metadata."""
+        self._attr_entity_registry_enabled_default = False
+
     @property
     def native_value(self) -> Any:
         if self._bms_connect_state_address is not None:

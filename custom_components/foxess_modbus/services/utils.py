@@ -1,10 +1,10 @@
 """Utilities used by services"""
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry
 
-from ..common.types import HassData
 from ..const import DOMAIN
 from ..const import FRIENDLY_NAME
 from ..identity import DEVICE_KEY
@@ -13,8 +13,12 @@ from ..modbus_controller import ModbusController
 
 def active_controllers(hass: HomeAssistant) -> list[ModbusController]:
     """Never use controllers belonging to a loading or unloading entry."""
-    data: HassData = hass.data.get(DOMAIN, {})
-    return [c for entry in data.values() if entry.get("ready") for c in entry["controllers"]]
+    return [
+        controller
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry.state is ConfigEntryState.LOADED and entry.runtime_data.get("ready")
+        for controller in entry.runtime_data["controllers"]
+    ]
 
 
 def get_controller_from_friendly_name_or_device_id(

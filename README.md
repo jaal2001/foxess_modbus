@@ -69,6 +69,12 @@ Automatic polling follows the entry's system option. Disable it only when you wa
 
 Force Charge and Force Discharge require automatic polling. A reload clears the local request. An existing command may continue on the inverter until its watchdog expires. End forced operation before upgrading or switching polling off.
 
+### Optional battery sensors in Beta 9
+
+Under **Parallel system (preview)**, keep the site sensors enabled and enter each inverter's installed capacity. Only select **Disable eight battery and BMS sensors at 0 kWh** if zero means no battery is installed. This applies to either inverter at zero capacity. It affects battery SoC, SoH, temperature, minimum and maximum cell temperatures and voltages, and remaining energy. Automations depending on those sensors will stop receiving their states. Power sensors and the shared meter are unaffected.
+
+Clear the option or set a positive capacity after adding a battery. Sensors disabled by the integration return with the same IDs. Manually disabled sensors stay disabled. Download diagnostics from the integration entry to check polling, device families, meter assignment and the option. Review the complete Home Assistant download before sharing it.
+
 ### H3 household power (beta)
 
 In **Configure → Configure existing inverter → Advanced settings**, enable **Use H3 site meter (Manager 1.97)** only on the H3 physically connected to the meter. Leave this off on the slave, even if it reports the same total. This option is off by default and limited to one inverter per entry.

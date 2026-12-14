@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pytest
 import voluptuous as vol
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Context
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -80,7 +81,7 @@ async def test_register_permissions_and_live_targets(hass: HomeAssistant, read: 
     controller = MagicMock(inverter_details={"friendly_name": "unit"})
     controller.read_registers = AsyncMock(return_value=[407])
     controller.write_registers = AsyncMock()
-    hass.data[DOMAIN]["entry"] = {"controllers": [controller], "ready": True}
+    entries = [MagicMock(state=ConfigEntryState.LOADED, runtime_data={"controllers": [controller], "ready": True})]
     action = "read_registers" if read else "write_registers"
 
     async def invoke(user_id: str | None) -> Any:
@@ -99,6 +100,7 @@ async def test_register_permissions_and_live_targets(hass: HomeAssistant, read: 
             return_value=MagicMock(async_get=MagicMock(return_value=None)),
         ),
         patch.object(hass.auth, "async_get_user", AsyncMock()) as user,
+        patch.object(hass.config_entries, "async_entries", return_value=entries),
     ):
         user.return_value = MagicMock(is_admin=False)
         with pytest.raises(Unauthorized):
@@ -112,20 +114,20 @@ async def test_register_permissions_and_live_targets(hass: HomeAssistant, read: 
                 assert result == {"values": {0: 407}}
             else:
                 controller.write_registers.assert_awaited_with(0, [-1, 0, 65535])
-        hass.data[DOMAIN]["entry"]["ready"] = False
+        entries[0].runtime_data["ready"] = False
         with pytest.raises(HomeAssistantError, match="No inverters"):
             await invoke("admin")
-        hass.data[DOMAIN].clear()
+        entries.clear()
         with pytest.raises(HomeAssistantError, match="No inverters"):
             await invoke("admin")
         fresh = MagicMock(inverter_details={"friendly_name": "unit"})
         fresh.read_registers = AsyncMock(return_value=[408])
         fresh.write_registers = AsyncMock()
-        hass.data[DOMAIN]["new"] = {"controllers": [fresh], "ready": True}
+        entries.append(MagicMock(state=ConfigEntryState.LOADED, runtime_data={"controllers": [fresh], "ready": True}))
         await invoke("admin")
         assert getattr(controller, action).await_count == 2
         assert getattr(fresh, action).await_count == 1
-        hass.data[DOMAIN].clear()
+        entries.clear()
 
 
 @pytest.mark.parametrize("last", [11, 12, 13])

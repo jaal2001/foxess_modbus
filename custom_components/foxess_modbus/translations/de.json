@@ -200,7 +200,8 @@
         "data": {
           "enabled": "Gesamtentitäten aktivieren",
           "master_kwh": "Batteriekapazität am Master (kWh)",
-          "peer_kwh": "Batteriekapazität am zweiten Wechselrichter (kWh)"
+          "peer_kwh": "Batteriekapazität am zweiten Wechselrichter (kWh)",
+          "disable_missing_bms": "Acht Batterie- und BMS-Sensoren bei 0 kWh deaktivieren"
         }
       }
     },

@@ -3,22 +3,23 @@
 import logging
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .common.types import HassData
-from .const import DOMAIN
+from .common.types import FoxConfigEntry
 from .inverter_profiles import create_entities
 
 _LOGGER = logging.getLogger(__package__)
 
+PARALLEL_UPDATES = 0
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_devices: AddEntitiesCallback) -> None:
+
+async def async_setup_entry(
+    _hass: HomeAssistant, entry: FoxConfigEntry, async_add_devices: AddEntitiesCallback
+) -> None:
     """Setup sensor platform."""
 
-    hass_data: HassData = hass.data[DOMAIN]
-    controllers = hass_data[entry.entry_id]["controllers"]
+    controllers = entry.runtime_data["controllers"]
 
     for controller in controllers:
         async_add_devices(create_entities(BinarySensorEntity, controller))

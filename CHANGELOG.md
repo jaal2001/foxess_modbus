@@ -1,5 +1,10 @@
 # FoxESS Modbus fork
 
+## 1.17.2b9
+
+- Optionally disable eight BMS sensors for a parallel H3 inverter configured with zero battery capacity. Restore them when capacity is positive or the option is cleared. Preserve user-disabled sensors.
+- Use config entry runtime data and explicit platform concurrency limits. Provide entry diagnostics with a limited set of operational fields.
+
 ## 1.17.2b8
 
 - Respect the entry polling preference and support manual register and site updates. Block new forced modes without automatic watchdog refresh.

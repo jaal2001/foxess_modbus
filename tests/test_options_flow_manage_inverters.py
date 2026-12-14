@@ -1180,7 +1180,7 @@ async def test_rapid_option_updates_leave_one_live_client(
     await hass.async_block_till_done()
     assert loaded_entry.state is ConfigEntryState.LOADED
     assert _entity_snapshot(hass, ENTRY_ID) == before
-    controllers = hass.data[DOMAIN][ENTRY_ID]["controllers"]
+    controllers = loaded_entry.runtime_data["controllers"]
     assert len(controllers) == 1
     assert controllers[0].inverter_details["poll_rate"] == 18
     assert len(fake_clients.created) >= 2
@@ -1199,7 +1199,7 @@ async def test_device_registry_disable_survives_reload(
     await hass.async_block_till_done()
     assert await hass.config_entries.async_reload(ENTRY_ID)
     await hass.async_block_till_done()
-    controller = hass.data[DOMAIN][ENTRY_ID]["controllers"][0]
+    controller = loaded_entry.runtime_data["controllers"][0]
     assert controller.device_disabled
     client = fake_clients.created[-1][2]
     client.read_registers.reset_mock()
@@ -1210,7 +1210,7 @@ async def test_device_registry_disable_survives_reload(
     await hass.async_block_till_done()
     assert await hass.config_entries.async_reload(ENTRY_ID)
     await hass.async_block_till_done()
-    assert not hass.data[DOMAIN][ENTRY_ID]["controllers"][0].device_disabled
+    assert not loaded_entry.runtime_data["controllers"][0].device_disabled
 
 
 async def test_migrate_device_without_changing_registry_ids(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
@@ -1237,8 +1237,62 @@ async def test_manual_polling_only(hass: HomeAssistant, fake_clients: FakeModbus
         client = fake_clients.created[0][2]
         timer.assert_not_called()
         client.read_registers.assert_not_called()
-        controller = hass.data[DOMAIN][ENTRY_ID]["controllers"][0]
+        controller = entry.runtime_data["controllers"][0]
         await controller.async_request_refresh()
         assert client.read_registers.await_count > 0
         assert not fake_clients.write_calls
         assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_optional_bms_disable_is_reversible(hass: HomeAssistant, fake_clients: FakeModbusClients) -> None:
+    data = copy.deepcopy(ENTRY_DATA)
+    data[INVERTERS][EXISTING_INVERTER_ID].update({"inverter_base": "H3", "inverter_model": "H3-8.0-E"})
+    data[INVERTERS][SECOND_INVERTER_ID] = copy.deepcopy(NEW_INVERTER)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        entry_id=ENTRY_ID,
+        unique_id=DOMAIN,
+        version=7,
+        data=data,
+        options={INVERTERS: {SECOND_INVERTER_ID: {"h3_meter": True}}},
+    )
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    assert await hass.config_entries.async_setup(ENTRY_ID)
+    await hass.async_block_till_done()
+    before = _entity_snapshot(hass, ENTRY_ID)
+    keys = (
+        "battery_soc",
+        "battery_soh",
+        "battery_temp",
+        "bms_cell_temp_high",
+        "bms_cell_temp_low",
+        "bms_cell_mv_high",
+        "bms_cell_mv_low",
+        "bms_kwh_remaining",
+    )
+    target = {f"sensor.fox_h3_pro_{key}" for key in keys}
+    manual = "sensor.fox_h3_pro_battery_soh"
+    assert await hass.config_entries.async_unload(ENTRY_ID)
+    registry.async_update_entity(manual, disabled_by=er.RegistryEntryDisabler.USER)
+    assert await hass.config_entries.async_setup(ENTRY_ID)
+    await hass.async_block_till_done()
+    for flag, cap in [(False, 0), (True, 0), (True, 5), (True, 0), (False, 0)]:
+        flow = await hass.config_entries.options.async_init(ENTRY_ID)
+        configure = hass.config_entries.options.async_configure
+        await configure(flow["flow_id"], {"next_step_id": "parallel_site"})
+        result = await configure(
+            flow["flow_id"], {"enabled": True, "master_kwh": 8.64, "peer_kwh": cap, "disable_missing_bms": flag}
+        )
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+        after = _entity_snapshot(hass, ENTRY_ID)
+        assert all(after[key] == value for key, value in before.items())
+        rows = {row.entity_id: row.disabled_by for row in er.async_entries_for_config_entry(registry, ENTRY_ID)}
+        assert rows[manual] is er.RegistryEntryDisabler.USER
+        for eid in target - {manual}:
+            assert rows[eid] is (er.RegistryEntryDisabler.INTEGRATION if flag and cap == 0 else None)
+        assert rows["sensor.fox_h3_10kw_battery_soc"] is None
+        assert sum(uid.startswith("site:") for _, uid in after) == 7
+    assert not fake_clients.write_calls
+    assert await hass.config_entries.async_unload(ENTRY_ID)

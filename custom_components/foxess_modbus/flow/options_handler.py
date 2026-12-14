@@ -83,6 +83,7 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
             if user_input["enabled"]:
                 options[PARALLEL_SITE] = {
                     "master": master,
+                    "disable_missing_bms": user_input.get("disable_missing_bms", False),
                     "capacities": {master: user_input["master_kwh"], peer: user_input["peer_kwh"]},
                 }
             else:
@@ -99,6 +100,7 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
                     ): bool,
                     vol.Required("master_kwh", default=capacities.get(master, 0)): capacity,
                     vol.Required("peer_kwh", default=capacities.get(peer, 0)): capacity,
+                    vol.Optional("disable_missing_bms", default=current.get("disable_missing_bms", False)): bool,
                 }
             ),
             description_placeholders={

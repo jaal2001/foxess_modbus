@@ -20,7 +20,7 @@ from homeassistant.helpers.typing import ConfigType
 from slugify import slugify
 
 from .client.modbus_client import ModbusClient
-from .common.types import HassData
+from .common.types import FoxConfigEntry
 from .common.types import HassDataEntry
 from .const import ADAPTER_ID
 from .const import ADAPTER_WAS_MIGRATED
@@ -60,7 +60,6 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     """Register actions once. Each call resolves its currently loaded targets."""
     _LOGGER.info(STARTUP_MESSAGE)
-    hass.data.setdefault(DOMAIN, HassData())
     read_registers_service.register(hass)
     write_registers_service.register(hass)
     update_charge_period_service.register(hass)
@@ -68,7 +67,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry) -> bool:
     """Set up this integration using UI."""
 
     # It turns out that HA really doesn't like us mutating the ConfigEntry it passes us!
@@ -76,11 +75,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # From here on, do not access entry.data and entry.options directly!
     entry_data = copy.deepcopy(dict(entry.data))
     entry_options = copy.deepcopy(dict(entry.options))
-
-    # Create this before throwing ConfigEntryAuthFailed, so the sensors, etc, platforms don't fail
-    hass.data.setdefault(DOMAIN, HassData()).setdefault(
-        entry.entry_id, HassDataEntry(controllers=[], modbus_clients=[])
-    )
 
     def create_controller(client: ModbusClient, inverter: dict[str, Any]) -> None:
         controller = ModbusController(
@@ -132,13 +126,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             clients[client_key] = client
         create_controller(client, inverter)
 
-    hass_data: HassData = hass.data[DOMAIN]
-    hass_data[entry.entry_id]["controllers"] = controllers
-    hass_data[entry.entry_id]["modbus_clients"] = list(clients.values())
-    hass_data[entry.entry_id]["unload"] = entry.add_update_listener(async_reload_entry)
-
+    entry.runtime_data = HassDataEntry(
+        controllers=controllers,
+        modbus_clients=list(clients.values()),
+        unload=entry.add_update_listener(async_reload_entry),
+    )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    hass_data[entry.entry_id]["ready"] = True
+    entry.runtime_data["ready"] = True
 
     return True
 
@@ -263,10 +257,9 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: FoxConfigEntry) -> bool:
     """Handle removal of an entry."""
-    hass_data: HassData = hass.data[DOMAIN]
-    hass_data[entry.entry_id]["ready"] = False
+    entry.runtime_data["ready"] = False
     unloaded = all(
         await asyncio.gather(
             *[hass.config_entries.async_forward_entry_unload(entry, platform) for platform in PLATFORMS]
@@ -274,18 +267,17 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     if unloaded:
-        controllers = hass_data[entry.entry_id]["controllers"]
+        controllers = entry.runtime_data["controllers"]
         for controller in controllers:
             controller.unload()
 
-        clients = hass_data[entry.entry_id]["modbus_clients"]
+        clients = entry.runtime_data["modbus_clients"]
         await asyncio.gather(*[client.close() for client in clients])
 
-        hass_data[entry.entry_id]["unload"]()
-        hass_data.pop(entry.entry_id)
+        entry.runtime_data["unload"]()
 
     else:
-        hass_data[entry.entry_id]["ready"] = True
+        entry.runtime_data["ready"] = True
     return unloaded
 
 
