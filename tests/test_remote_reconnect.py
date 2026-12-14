@@ -173,3 +173,14 @@ async def test_remote_setup_failure_stops_sequence(fail_at: int) -> None:
     await manager.poll_complete_callback()
     controller.write_register.assert_not_called()
     controller.write_registers.assert_not_called()
+
+
+@pytest.mark.parametrize("mode", [RemoteControlMode.FORCE_CHARGE, RemoteControlMode.FORCE_DISCHARGE])
+async def test_forced_modes_require_automatic_polling(mode: RemoteControlMode) -> None:
+    controller, manager = _manager()
+    controller.polling_enabled = False
+    with pytest.raises(HomeAssistantError, match="automatic polling"):
+        await manager.set_mode(mode)
+    assert manager.mode == RemoteControlMode.DISABLE
+    controller.write_register.assert_not_called()
+    controller.write_registers.assert_not_called()

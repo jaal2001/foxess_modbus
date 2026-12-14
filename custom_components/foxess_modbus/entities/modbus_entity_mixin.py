@@ -22,6 +22,7 @@ from ..const import FRIENDLY_NAME
 from ..const import INVERTER_CONN
 from ..const import INVERTER_MODEL
 from ..const import UNIQUE_ID_PREFIX
+from ..identity import DEVICE_KEY
 from .base_validator import BaseValidator
 
 _LOGGER = logging.getLogger(__name__)
@@ -109,8 +110,7 @@ class ModbusEntityMixin(
             attr_name = "FoxESS - Modbus"
 
         return DeviceInfo(
-            # services/utils.py relies on the order of entries here. Update that if you update this!
-            identifiers={(DOMAIN, inv_model, conn_type, friendly_name)},  # type: ignore
+            identifiers={(DOMAIN, self._controller.inverter_details[DEVICE_KEY])},
             name=attr_name,
             model=f"{inv_model} - {conn_type}",
             manufacturer="FoxESS",
@@ -128,6 +128,10 @@ class ModbusEntityMixin(
     def available(self) -> bool:
         """Return True if entity is available."""
         return self._controller.is_connected
+
+    async def async_update(self) -> None:
+        """Refresh all registers on this inverter on an explicit HA update."""
+        await self._controller.async_request_refresh()
 
     async def async_added_to_hass(self) -> None:
         """Add update callback after being added to hass."""

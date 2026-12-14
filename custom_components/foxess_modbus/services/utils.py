@@ -7,6 +7,7 @@ from homeassistant.helpers import device_registry
 from ..common.types import HassData
 from ..const import DOMAIN
 from ..const import FRIENDLY_NAME
+from ..identity import DEVICE_KEY
 from ..modbus_controller import ModbusController
 
 
@@ -35,12 +36,19 @@ def get_controller_from_friendly_name_or_device_id(
     device = registry.async_get(device_id)
     if device is not None:
         identifiers = [
-            tuple(str(part) for part in item) for item in device.identifiers if len(item) == 4 and item[0] == DOMAIN
+            tuple(str(part) for part in item)
+            for item in device.identifiers
+            if item[0] == DOMAIN and (len(item) == 4 or (len(item) == 2 and item[1].startswith("inverter:")))
         ]
         if len(identifiers) != 1:
             raise HomeAssistantError(
                 f"Device with ID '{device_id}' is not an inverter from the foxess_modbus integration"
             )
+        if len(identifiers[0]) == 2:
+            targets = [c for c in controllers if c.inverter_details.get(DEVICE_KEY) == identifiers[0][1]]
+            if len(targets) != 1:
+                raise HomeAssistantError("Inverter device is unavailable or ambiguous")
+            return targets[0]
         friendly_name = identifiers[0][3]
     else:
         # No? OK, they probably specified a friendly name

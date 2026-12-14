@@ -1,5 +1,6 @@
 """Modbus controller"""
 
+import asyncio
 import logging
 import re
 import threading
@@ -20,6 +21,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.issue_registry import IssueSeverity
+from homeassistant.util import dt as dt_util
 
 from .client.modbus_client import ModbusClient
 from .client.modbus_client import ModbusClientFailedError
@@ -34,9 +36,10 @@ from .common.unload_controller import UnloadController
 from .const import DOMAIN
 from .const import ENTITY_ID_PREFIX
 from .const import FRIENDLY_NAME
-from .const import INVERTER_CONN
 from .const import INVERTER_MODEL
 from .const import MAX_READ
+from .identity import DEVICE_KEY
+from .identity import legacy_key
 from .inverter_profiles import INVERTER_PROFILES
 from .inverter_profiles import InverterModelConnectionTypeProfile
 from .remote_control_manager import RemoteControlManager
@@ -141,10 +144,13 @@ class ModbusController(EntityController, UnloadController):
         max_read: int,
         *,
         entry_id: str | None = None,
+        polling_enabled: bool = True,
     ) -> None:
         """Init"""
         self._hass = hass
         self._entry_id = entry_id
+        self._manual_task: asyncio.Task[None] | None = None
+        self._polling_enabled = polling_enabled
         self._unloaded = False
         self._suspended = False
         self._update_listeners: set[ModbusControllerEntity] = set()
@@ -184,13 +190,14 @@ class ModbusController(EntityController, UnloadController):
             issue_id=f"invalid_ranges_{self.inverter_details[ENTITY_ID_PREFIX]}",
         )
 
-        self._unload_listeners.append(
-            async_track_time_interval(
-                self._hass,
-                self._refresh,
-                timedelta(seconds=self._poll_rate),
+        if polling_enabled:
+            self._unload_listeners.append(
+                async_track_time_interval(
+                    self._hass,
+                    self._refresh,
+                    timedelta(seconds=self._poll_rate),
+                )
             )
-        )
 
     @property
     def hass(self) -> HomeAssistant:
@@ -210,9 +217,11 @@ class ModbusController(EntityController, UnloadController):
         if self._entry_id is None:
             return False
         details = self.inverter_details
-        identifier: tuple[str, ...] = (DOMAIN, details[INVERTER_MODEL], details[INVERTER_CONN], details[FRIENDLY_NAME])
+        identifier = legacy_key(details)
+        modern = (DOMAIN, details.get(DEVICE_KEY))
         return any(
-            device.disabled_by is not None and any(tuple(parts) == identifier for parts in device.identifiers)
+            device.disabled_by is not None
+            and any(tuple(parts) == identifier or parts == modern for parts in device.identifiers)
             for device in dr.async_entries_for_config_entry(dr.async_get(self._hass), self._entry_id)
         )
 
@@ -337,7 +346,17 @@ class ModbusController(EntityController, UnloadController):
             _LOGGER.debug("Register write details", exc_info=True)
             raise HomeAssistantError(f"Error writing registers at {start_address} ({type(ex).__name__})") from ex
 
-    async def _refresh(self, _time: datetime) -> None:
+    @property
+    def polling_enabled(self) -> bool:
+        return self._polling_enabled and not self._unloaded
+
+    async def async_request_refresh(self) -> None:
+        """Share a single read across concurrent update_entity requests."""
+        if self._manual_task is None or self._manual_task.done():
+            self._manual_task = self._hass.async_create_task(self._refresh(dt_util.utcnow(), manual=True))
+        await asyncio.shield(self._manual_task)
+
+    async def _refresh(self, _time: datetime, *, manual: bool = False) -> None:
         """Refresh modbus data"""
         if self._skip_disabled():
             return
@@ -481,7 +500,7 @@ class ModbusController(EntityController, UnloadController):
                     },
                 )
 
-        if exception is None and self._remote_control_manager is not None:
+        if not manual and exception is None and self._remote_control_manager is not None:
             try:
                 await self._remote_control_manager.poll_complete_callback()
             except HomeAssistantError:

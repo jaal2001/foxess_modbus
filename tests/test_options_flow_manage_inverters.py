@@ -34,6 +34,7 @@ from custom_components.foxess_modbus.common.exceptions import AutoconnectFailedE
 from custom_components.foxess_modbus.common.exceptions import UnsupportedInverterError
 from custom_components.foxess_modbus.const import DOMAIN
 from custom_components.foxess_modbus.const import INVERTERS
+from custom_components.foxess_modbus.identity import device_key
 from custom_components.foxess_modbus.vendor.pymodbus import ConnectionException
 
 # A representative config entry: an H3 Pro 30kW on an Elfin EW11
@@ -1051,7 +1052,7 @@ async def test_customisations_survive_adding_and_removing_the_other_inverter(has
 async def test_old_device_from_earlier_model_is_left_alone(hass: HomeAssistant) -> None:
     """A device left over from a different model (same friendly name) isn't matched, so it is never deleted"""
     device_registry = dr.async_get(hass)
-    # The integration uses 4-part device identifiers (see ModbusEntityMixin.device_info); HA's types say 2-part
+    # Legacy versions used four-part identifiers.
     old_identifier: Any = (DOMAIN, "H3-8.0-E", "AUX", NEW_FRIENDLY_NAME)
     old = device_registry.async_get_or_create(config_entry_id=ENTRY_ID, identifiers={old_identifier})
     await _remove(hass, SECOND_INVERTER_ID, remove_entities=True)
@@ -1064,7 +1065,7 @@ async def test_device_shared_with_another_integration_is_only_detached(hass: Hom
         pytest.skip("Since HA 2026.9 a device belongs to exactly one config entry, so it can't be shared")
     device_registry = dr.async_get(hass)
     entity_registry = er.async_get(hass)
-    ten_identifier: Any = (DOMAIN, "H3-10.0-E", "AUX", NEW_FRIENDLY_NAME)  # 4-part, see above
+    ten_identifier = (DOMAIN, device_key(ENTRY_ID, NEW_INVERTER))
     (ten_device,) = [
         d for d in dr.async_entries_for_config_entry(device_registry, ENTRY_ID) if ten_identifier in d.identifiers
     ]
@@ -1210,3 +1211,34 @@ async def test_device_registry_disable_survives_reload(
     assert await hass.config_entries.async_reload(ENTRY_ID)
     await hass.async_block_till_done()
     assert not hass.data[DOMAIN][ENTRY_ID]["controllers"][0].device_disabled
+
+
+async def test_migrate_device_without_changing_registry_ids(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
+    registry = dr.async_get(hass)
+    before = _entity_snapshot(hass, ENTRY_ID)
+    (device,) = dr.async_entries_for_config_entry(registry, ENTRY_ID)
+    legacy: Any = (DOMAIN, EXISTING_INVERTER["inverter_model"], "AUX", EXISTING_INVERTER["friendly_name"])
+    registry.async_update_device(device.id, new_identifiers={legacy}, name_by_user="Roof")
+    assert await hass.config_entries.async_reload(loaded_entry.entry_id)
+    await hass.async_block_till_done()
+    updated = registry.async_get(device.id)
+    assert updated and updated.name_by_user == "Roof"
+    assert updated.identifiers == {(DOMAIN, device_key(ENTRY_ID, EXISTING_INVERTER))}
+    assert _entity_snapshot(hass, ENTRY_ID) == before
+
+
+async def test_manual_polling_only(hass: HomeAssistant, fake_clients: FakeModbusClients) -> None:
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, pref_disable_polling=True)
+    with patch("custom_components.foxess_modbus.modbus_controller.async_track_time_interval") as timer:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        client = fake_clients.created[0][2]
+        timer.assert_not_called()
+        client.read_registers.assert_not_called()
+        controller = hass.data[DOMAIN][ENTRY_ID]["controllers"][0]
+        await controller.async_request_refresh()
+        assert client.read_registers.await_count > 0
+        assert not fake_clients.write_calls
+        assert await hass.config_entries.async_unload(entry.entry_id)

@@ -62,6 +62,8 @@ class RemoteControlManager(EntityRemoteControlManager, ModbusControllerEntity):
                 await self._update()
 
     def _check_request(self, mode: RemoteControlMode, generation: int) -> None:
+        if mode != RemoteControlMode.DISABLE and not self._controller.polling_enabled:
+            raise HomeAssistantError("Forced modes require automatic polling for watchdog updates.")
         if mode != RemoteControlMode.DISABLE and (
             self._awaiting_poll or not self._controller.is_connected or generation != self._generation
         ):

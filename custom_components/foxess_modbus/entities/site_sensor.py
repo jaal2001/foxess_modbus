@@ -1,5 +1,6 @@
 """Read-only preview for explicitly configured parallel inverter systems. Observe only existing sensor subscriptions."""
 
+import asyncio
 from asyncio import TimerHandle
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -164,6 +165,10 @@ class SiteSensor(SensorEntity):
         )
         self._attr_available = not keys
         self._attr_native_value = self._capacity if not keys else None
+
+    async def async_update(self) -> None:
+        """Read the contributing inverters together on a manual refresh."""
+        await asyncio.gather(*(watch.controller.async_request_refresh() for watch in self._watches))
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

@@ -26,6 +26,7 @@ from ..const import PARALLEL_SITE
 from ..const import POLL_RATE
 from ..const import ROUND_SENSOR_VALUES
 from ..const import UNIQUE_ID_PREFIX
+from ..identity import device_key
 from ..inverter_adapters import ADAPTERS
 from ..inverter_profiles import Version
 from ..inverter_profiles import inverter_connection_type_profile_from_config
@@ -481,7 +482,7 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
         """
         Find the device(s) and entities belonging to the given inverter, as (device IDs, entity IDs).
 
-        Devices are identified by (DOMAIN, model, connection type, friendly name), see
+        Device keys preserve the model, connection type and friendly name, see
         ModbusEntityMixin.device_info. We match on the friendly name and model: friendly names are unique within the
         config entry. If anything is ambiguous, we return nothing rather than risk touching another inverter.
         """
@@ -500,7 +501,9 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
         for device in dr.async_entries_for_config_entry(device_registry, self._config.entry_id):
             for identifier in device.identifiers:
                 parts = tuple(str(x) for x in identifier)
-                if len(parts) == 4 and parts[0] == DOMAIN and (parts[1], parts[3]) == target_key:
+                if parts == (DOMAIN, device_key(self._config.entry_id, target)) or (
+                    len(parts) == 4 and parts[0] == DOMAIN and (parts[1], parts[3]) == target_key
+                ):
                     device_ids.add(device.id)
 
         entity_registry = er.async_get(self.hass)

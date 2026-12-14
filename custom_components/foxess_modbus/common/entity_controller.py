@@ -85,6 +85,13 @@ class EntityController(ABC):
     """Interface given to entities to access the ModbusController"""
 
     @property
+    def polling_enabled(self) -> bool:
+        return True
+
+    async def async_request_refresh(self) -> None:
+        raise NotImplementedError
+
+    @property
     @abstractmethod
     def hass(self) -> HomeAssistant:
         """Returns the hass instance"""
