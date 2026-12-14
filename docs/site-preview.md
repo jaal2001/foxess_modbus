@@ -6,7 +6,7 @@ The **FoxESS Parallel System** device uses existing native measurements. Display
 
 | Measurement                 | Calculation                                                                 |
 | --------------------------- | --------------------------------------------------------------------------- |
-| Solar power (preview)       | Enabled PV string powers across both inverters                                             |
+| Solar power (preview)       | Enabled PV string powers across both inverters                              |
 | Inverter AC power (preview) | Signed R, S and T from each inverter                                        |
 | Charge and discharge power  | Separate sums across installed batteries                                    |
 | Battery capacity            | Sum of configured nominal capacities                                        |

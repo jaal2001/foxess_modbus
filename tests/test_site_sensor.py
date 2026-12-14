@@ -169,13 +169,9 @@ async def test_energy_counters(hass: HomeAssistant, peer_capacity: int) -> None:
     members = {}
     for i, host in enumerate(("a", "b")):
         m = _member(host, i == 0)
-        readings = {
-            **m.sensors,
-            **{
-                k: MagicMock(native_value=(i + 1) * (n + 1), addresses=[20 + n], available=True)
-                for n, k in enumerate(keys)
-            },
-        }
+        readings = dict(m.sensors)
+        for n, k in enumerate(keys):
+            readings[k] = MagicMock(native_value=(i + 1) * (n + 1), addresses=[20 + n], available=True)
         members[host] = SiteMember(m.controller, readings)
     options = {"master": "a", "capacities": {"a": 8.64, "b": peer_capacity}}
     sensors = {s.entity_description.key: s for s in site_sensors("entry", options, members)}
