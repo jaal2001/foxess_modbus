@@ -91,7 +91,8 @@
           "select_inverter": "Vorhandenen Wechselrichter konfigurieren",
           "add_inverter": "Weiteren Wechselrichter hinzufügen",
           "remove_inverter": "Wechselrichter entfernen",
-          "parallel_site": "Parallelanlage (Vorschau)"
+          "parallel_site": "Parallelanlage (Vorschau)",
+          "battery_setup": "Batteriesensoren einrichten"
         }
       },
       "remove_inverter": {
@@ -200,8 +201,14 @@
         "data": {
           "enabled": "Gesamtentitäten aktivieren",
           "master_kwh": "Batteriekapazität am Master (kWh)",
-          "peer_kwh": "Batteriekapazität am zweiten Wechselrichter (kWh)",
-          "disable_missing_bms": "Acht Batterie- und BMS-Sensoren bei 0 kWh deaktivieren"
+          "peer_kwh": "Batteriekapazität am zweiten Wechselrichter (kWh)"
+        }
+      },
+      "battery_setup": {
+        "title": "Batteriesensoren einmalig deaktivieren",
+        "description": "Wähle die Wechselrichter ohne Batterie aus. Für diese Geräte werden die Sensoren des Batteriemanagementsystems (BMS) einmalig deaktiviert. Geräte mit 0 kWh sind vorausgewählt. Spätere Änderungen, auch nach einem Batterieeinbau, nimmst du unter Entitäten selbst vor.",
+        "data": {
+          "without_battery": "Wechselrichter ohne Batterie"
         }
       }
     },

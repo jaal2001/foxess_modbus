@@ -69,11 +69,13 @@ Automatic polling follows the entry's system option. Disable it only when you wa
 
 Force Charge and Force Discharge require automatic polling. A reload clears the local request. An existing command may continue on the inverter until its watchdog expires. End forced operation before upgrading or switching polling off.
 
-### Optional battery sensors in Beta 9
+### One-time battery sensor setup
 
-Under **Parallel system (preview)**, keep the site sensors enabled and enter each inverter's installed capacity. Only select **Disable eight battery and BMS sensors at 0 kWh** if zero means no battery is installed. This applies to either inverter at zero capacity. It affects battery SoC, SoH, temperature, minimum and maximum cell temperatures and voltages, and remaining energy. Automations depending on those sensors will stop receiving their states. Power sensors and the shared meter are unaffected.
+Open **Configure → Set up battery sensors**. Select the inverters without batteries and submit once. A shared meter is optional. Inverters with a saved capacity of 0 kWh are preselected. Those with a positive capacity are excluded. Without configured capacities the selection starts empty.
 
-Clear the option or set a positive capacity after adding a battery. Sensors disabled by the integration return with the same IDs. Manually disabled sensors stay disabled. Download diagnostics from the integration entry to check polling, device families, meter assignment and the option. Review the complete Home Assistant download before sharing it.
+Only the selected inverters' battery management system (BMS) sensors are disabled. Power, meter and site sensors remain available. Automations that use disabled sensors stop receiving their states. Manage individual sensors in Home Assistant under **Entities**, including after installing a battery. A restart, update or capacity change never reapplies the selection.
+
+Upgrading from Beta 9 preserves existing entity settings. The previous automatic option is ignored. Diagnostics include polling, device families and meter assignment. Review the complete Home Assistant download before sharing it.
 
 ### H3 household power (beta)
 

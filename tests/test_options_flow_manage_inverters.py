@@ -191,7 +191,7 @@ async def _start_add_inverter(hass: HomeAssistant, entry_id: str) -> ConfigFlowR
     result: ConfigFlowResult = await hass.config_entries.options.async_init(entry_id)
     assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "init"
-    assert result["menu_options"] == ["select_inverter", "add_inverter"]
+    assert result["menu_options"] == ["select_inverter", "add_inverter", "battery_setup"]
 
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "add_inverter"})
     assert result["type"] is FlowResultType.FORM
@@ -258,7 +258,7 @@ def test_network_access_is_blocked() -> None:
 async def test_options_menu_offers_add_inverter(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
     result = await hass.config_entries.options.async_init(loaded_entry.entry_id)
     assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"] == ["select_inverter", "add_inverter"]
+    assert result["menu_options"] == ["select_inverter", "add_inverter", "battery_setup"]
 
 
 async def test_configure_existing_single_inverter_unchanged(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
@@ -739,7 +739,7 @@ def _split_by_inverter(snapshot: Snapshot) -> tuple[Snapshot, Snapshot]:
 
 async def _start_remove(hass: HomeAssistant, inverter_id: str) -> ConfigFlowResult:
     result: ConfigFlowResult = await hass.config_entries.options.async_init(ENTRY_ID)
-    assert result["menu_options"] == ["select_inverter", "add_inverter", "remove_inverter"]
+    assert result["menu_options"] == ["select_inverter", "add_inverter", "remove_inverter", "battery_setup"]
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "remove_inverter"})
     assert result["step_id"] == "remove_inverter"
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"inverter": inverter_id})
@@ -1244,7 +1244,8 @@ async def test_manual_polling_only(hass: HomeAssistant, fake_clients: FakeModbus
         assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_optional_bms_disable_is_reversible(hass: HomeAssistant, fake_clients: FakeModbusClients) -> None:
+@pytest.mark.parametrize("both", [False, True])
+async def test_bms_setup_is_one_shot(hass: HomeAssistant, fake_clients: FakeModbusClients, both: bool) -> None:
     data = copy.deepcopy(ENTRY_DATA)
     data[INVERTERS][EXISTING_INVERTER_ID].update({"inverter_base": "H3", "inverter_model": "H3-8.0-E"})
     data[INVERTERS][SECOND_INVERTER_ID] = copy.deepcopy(NEW_INVERTER)
@@ -1277,22 +1278,63 @@ async def test_optional_bms_disable_is_reversible(hass: HomeAssistant, fake_clie
     registry.async_update_entity(manual, disabled_by=er.RegistryEntryDisabler.USER)
     assert await hass.config_entries.async_setup(ENTRY_ID)
     await hass.async_block_till_done()
-    for flag, cap in [(False, 0), (True, 0), (True, 5), (True, 0), (False, 0)]:
+    configure = hass.config_entries.options.async_configure
+    opt = copy.deepcopy(dict(entry.options))
+    site = {
+        "master": SECOND_INVERTER_ID,
+        "capacities": {SECOND_INVERTER_ID: 0 if both else 8.64, EXISTING_INVERTER_ID: 0},
+        "disable_missing_bms": True,
+    }
+    opt["parallel_site"] = site
+    hass.config_entries.async_update_entry(entry, options=opt)
+    await hass.async_block_till_done()
+
+    def states() -> dict[str, er.RegistryEntryDisabler | None]:
+        return {r.entity_id: r.disabled_by for r in er.async_entries_for_config_entry(registry, ENTRY_ID)}
+
+    initial = states()
+    assert initial[manual] is er.RegistryEntryDisabler.USER
+    assert all(initial[k] is None for k in target - {manual})
+    flow = await hass.config_entries.options.async_init(ENTRY_ID)
+    form = await configure(flow["flow_id"], {"next_step_id": "battery_setup"})
+    selected = [EXISTING_INVERTER_ID]
+    if both:
+        selected.append(SECOND_INVERTER_ID)
+        target.update(f"sensor.fox_h3_10kw_{key}" for key in keys)
+    assert form["data_schema"]({})["without_battery"] == selected
+    result = await configure(flow["flow_id"], {"without_battery": selected})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert states() == {k: er.RegistryEntryDisabler.USER if k in target else v for k, v in initial.items()}
+    enabled = "sensor.fox_h3_pro_battery_soc"
+    assert await hass.config_entries.async_unload(ENTRY_ID)
+    registry.async_update_entity(enabled, disabled_by=None)
+    assert await hass.config_entries.async_setup(ENTRY_ID)
+    await hass.async_block_till_done()
+    expected = states()
+    assert expected[enabled] is None
+    assert all(expected[k] is er.RegistryEntryDisabler.USER for k in target - {enabled})
+    for cap in (5, 0):
         flow = await hass.config_entries.options.async_init(ENTRY_ID)
-        configure = hass.config_entries.options.async_configure
-        await configure(flow["flow_id"], {"next_step_id": "parallel_site"})
-        result = await configure(
-            flow["flow_id"], {"enabled": True, "master_kwh": 8.64, "peer_kwh": cap, "disable_missing_bms": flag}
-        )
-        assert result["type"] is FlowResultType.CREATE_ENTRY
+        form = await configure(flow["flow_id"], {"next_step_id": "parallel_site"})
+        assert "disable_missing_bms" not in form["data_schema"].schema
+        await configure(flow["flow_id"], {"enabled": True, "master_kwh": 8.64, "peer_kwh": cap})
         await hass.async_block_till_done()
         after = _entity_snapshot(hass, ENTRY_ID)
         assert all(after[key] == value for key, value in before.items())
-        rows = {row.entity_id: row.disabled_by for row in er.async_entries_for_config_entry(registry, ENTRY_ID)}
-        assert rows[manual] is er.RegistryEntryDisabler.USER
-        for eid in target - {manual}:
-            assert rows[eid] is (er.RegistryEntryDisabler.INTEGRATION if flag and cap == 0 else None)
-        assert rows["sensor.fox_h3_10kw_battery_soc"] is None
-        assert sum(uid.startswith("site:") for _, uid in after) == 7
+        assert states() == expected
     assert not fake_clients.write_calls
     assert await hass.config_entries.async_unload(ENTRY_ID)
+
+
+async def test_battery_setup_without_parallel_meter(hass: HomeAssistant, two_inverter_entry: MockConfigEntry) -> None:
+    registry = er.async_get(hass)
+    flow = await hass.config_entries.options.async_init(two_inverter_entry.entry_id)
+    configure = hass.config_entries.options.async_configure
+    form = await configure(flow["flow_id"], {"next_step_id": "battery_setup"})
+    assert form["data_schema"]({})["without_battery"] == []
+    await configure(flow["flow_id"], {"without_battery": [EXISTING_INVERTER_ID, SECOND_INVERTER_ID]})
+    await hass.async_block_till_done()
+    for eid in ["sensor.fox_h3_pro_battery_soc_1", "sensor.fox_h3_10kw_battery_soc"]:
+        row = registry.async_get(eid)
+        assert row and row.disabled_by is er.RegistryEntryDisabler.USER

@@ -91,7 +91,8 @@
           "select_inverter": "Configure an existing inverter",
           "add_inverter": "Add another inverter",
           "remove_inverter": "Remove an inverter",
-          "parallel_site": "Parallel system (preview)"
+          "parallel_site": "Parallel system (preview)",
+          "battery_setup": "Set up battery sensors"
         }
       },
       "remove_inverter": {
@@ -200,8 +201,14 @@
         "data": {
           "enabled": "Enable site sensors",
           "master_kwh": "Master battery capacity (kWh)",
-          "peer_kwh": "Second inverter battery capacity (kWh)",
-          "disable_missing_bms": "Disable eight battery and BMS sensors at 0 kWh"
+          "peer_kwh": "Second inverter battery capacity (kWh)"
+        }
+      },
+      "battery_setup": {
+        "title": "Disable battery sensors once",
+        "description": "Select the inverters without a battery. This disables their battery management system (BMS) sensors once. Inverters configured with 0 kWh are preselected. Manage sensors in Entities from then on, including after installing a battery.",
+        "data": {
+          "without_battery": "Inverters without a battery"
         }
       }
     },

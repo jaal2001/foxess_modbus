@@ -34,6 +34,5 @@ async def async_get_config_entry_diagnostics(_hass: HomeAssistant, entry: FoxCon
         "entry_version": entry.version,
         "automatic_polling": not entry.pref_disable_polling,
         "parallel_site": bool(site),
-        "disable_missing_bms": site.get("disable_missing_bms") is True,
         "inverters": devices,
     }

@@ -58,7 +58,59 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
             menu_options.append("remove_inverter")
         if self._site_pair() is not None:
             menu_options.append(PARALLEL_SITE)
+        if self._battery_candidates():
+            menu_options.append("battery_setup")
         return self.async_show_menu(step_id="init", menu_options=menu_options)
+
+    def _battery_candidates(self) -> dict[str, set[str]]:
+        """Only offer sensors from the loaded profile, excluding known positive capacities."""
+        runtime = getattr(self._config, "runtime_data", None)
+        if not runtime or not runtime.get("ready"):
+            return {}
+        capacities = self._config.options.get(PARALLEL_SITE, {}).get("capacities", {})
+        return {
+            key: ids
+            for key, ids in runtime.get("battery_sensors", {}).items()
+            if ids and key in self._config.data[INVERTERS] and capacities.get(key, 0) == 0
+        }
+
+    async def async_step_battery_setup(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Apply one explicit selection. Never reconcile registry choices during setup."""
+        candidates = self._battery_candidates()
+        if not candidates:
+            return await self.async_step_init()
+        if user_input is not None:
+            selected = set(user_input["without_battery"])
+            if not selected <= candidates.keys():
+                return await self.async_step_init()
+            registry = er.async_get(self.hass)
+            for key in selected:
+                _, entity_ids = self._registry_entries_for_inverter(key)
+                for entity_id in entity_ids:
+                    row = registry.async_get(entity_id)
+                    if (
+                        row
+                        and row.platform == DOMAIN
+                        and row.domain == "sensor"
+                        and row.unique_id in candidates[key]
+                        and row.disabled_by is None
+                    ):
+                        registry.async_update_entity(entity_id, disabled_by=er.RegistryEntryDisabler.USER)
+            return self.async_create_entry(title=CONFIG_ENTRY_TITLE, data=dict(self._config.options))
+
+        capacities = self._config.options.get(PARALLEL_SITE, {}).get("capacities", {})
+        inverters = self._configured_inverters()
+        choices = [{"label": self._create_label_for_inverter(inverters[key]), "value": key} for key in candidates]
+        return self.async_show_form(
+            step_id="battery_setup",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        "without_battery", default=[key for key in candidates if capacities.get(key) == 0]
+                    ): selector({"select": {"multiple": True, "mode": "list", "options": choices}})
+                }
+            ),
+        )
 
     def _site_pair(self) -> tuple[str, str] | None:
         inverters = self._configured_inverters()
@@ -83,7 +135,6 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
             if user_input["enabled"]:
                 options[PARALLEL_SITE] = {
                     "master": master,
-                    "disable_missing_bms": user_input.get("disable_missing_bms", False),
                     "capacities": {master: user_input["master_kwh"], peer: user_input["peer_kwh"]},
                 }
             else:
@@ -100,7 +151,6 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
                     ): bool,
                     vol.Required("master_kwh", default=capacities.get(master, 0)): capacity,
                     vol.Required("peer_kwh", default=capacities.get(peer, 0)): capacity,
-                    vol.Optional("disable_missing_bms", default=current.get("disable_missing_bms", False)): bool,
                 }
             ),
             description_placeholders={

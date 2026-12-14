@@ -1,5 +1,10 @@
 # FoxESS Modbus fork
 
+## 1.17.2b10
+
+- Replace automatic BMS sensor management with a single optional selection across inverters. Existing registry choices survive upgrades, reloads and capacity changes.
+- Use the battery sensors actually supported by each inverter profile. Preserve power and site sensors.
+
 ## 1.17.2b9
 
 - Optionally disable eight BMS sensors for a parallel H3 inverter configured with zero battery capacity. Restore them when capacity is positive or the option is cleared. Preserve user-disabled sensors.

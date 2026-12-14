@@ -27,7 +27,7 @@ async def test_diagnostics_allowlist(hass: HomeAssistant) -> None:
     )
     result = await async_get_config_entry_diagnostics(hass, entry)
     assert private not in str(result)
-    assert result["disable_missing_bms"]
+    assert "disable_missing_bms" not in result
     assert result["inverters"] == [
         {"family": "unknown", "meter": False, "disabled": False, "poll_interval_seconds": 10, "max_read": None}
     ]
