@@ -133,5 +133,5 @@ class CustomModbusTcpClient(ModbusTcpClient):
         poll = select.poll()
         poll.register(self.socket, select.POLLIN)
         if poll.poll(ceil(max(0, self.comm_params.timeout_connect) * 1000)):
-            return self.socket.recv(1024)
+            return cast(bytes, self.socket.recv(1024))
         return None

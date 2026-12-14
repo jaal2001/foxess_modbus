@@ -210,9 +210,9 @@ class ModbusController(EntityController, UnloadController):
         if self._entry_id is None:
             return False
         details = self.inverter_details
-        identifier = (DOMAIN, details[INVERTER_MODEL], details[INVERTER_CONN], details[FRIENDLY_NAME])
+        identifier: tuple[str, ...] = (DOMAIN, details[INVERTER_MODEL], details[INVERTER_CONN], details[FRIENDLY_NAME])
         return any(
-            device.disabled_by is not None and identifier in device.identifiers
+            device.disabled_by is not None and any(tuple(parts) == identifier for parts in device.identifiers)
             for device in dr.async_entries_for_config_entry(dr.async_get(self._hass), self._entry_id)
         )
 
