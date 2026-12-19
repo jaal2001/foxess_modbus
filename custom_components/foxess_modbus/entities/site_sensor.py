@@ -118,7 +118,6 @@ class _Watch(ModbusControllerEntity):
         self.owner = owner
         self.controller = member.controller
         self.sources = [member.sensors[key] for key in keys]
-        self.required = {address for source in self.sources for address in source.addresses}
         self.timeout: TimerHandle | None = None
         self.ready = False
         self.active = True
@@ -129,7 +128,9 @@ class _Watch(ModbusControllerEntity):
         return []
 
     def update_callback(self, changed_addresses: set[int]) -> None:
-        if self.required <= changed_addresses:
+        # H3 PV sensors switch subscriptions after the manager probe.
+        required = {address for source in self.sources for address in source.addresses}
+        if required and required <= changed_addresses:
             # Let all sensors finish processing this poll before reading native values.
             self.owner.hass.loop.call_soon(self._sample)
 
