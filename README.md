@@ -69,6 +69,12 @@ Automatic polling follows the entry's system option. Disable it only when you wa
 
 Force Charge and Force Discharge require automatic polling. A reload clears the local request. An existing command may continue on the inverter until its watchdog expires. End forced operation before upgrading or switching polling off.
 
+### Read-only copies of settings
+
+Starting with 1.17.2b12, newly registered settings use the editable `number` entity by default. The matching read-only `sensor` starts disabled for minimum SoC, minimum SoC on grid, maximum SoC, maximum charge and discharge currents, and import and export power limits where supported.
+
+Upgrades preserve existing entity IDs and enabled states. To keep a read-only display or collect sensor statistics, enable the corresponding sensor under **Entities**. Before disabling an existing sensor, check dashboards, automations and history consumers. Changing a number can write to the inverter.
+
 ### One-time battery sensor setup
 
 Open **Configure → Set up battery sensors**. Select the inverters without batteries and submit once. A shared meter is optional. Inverters with a saved capacity of 0 kWh are preselected. Those with a positive capacity are excluded. Without configured capacities the selection starts empty.

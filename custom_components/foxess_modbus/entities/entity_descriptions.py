@@ -2832,9 +2832,10 @@ def _configuration_entities() -> Iterable[EntityFactory]:
         options_map={0: "Self Use", 1: "Feed-in First", 2: "Back-up", 4: "Peak Shaving"},
     )
 
-    # Sensors are a bit nicer to look at: keep for consistency with other numbers
+    # Keep read-only copies of settings available for existing dashboards and statistics.
     yield ModbusSensorDescription(
         key="max_charge_current",
+        entity_registry_enabled_default=False,
         addresses=[
             ModbusAddressesSpec(input=[41007], models=Inv.H1_G1 | Inv.KH_PRE119),
             ModbusAddressesSpec(
@@ -2873,6 +2874,7 @@ def _configuration_entities() -> Iterable[EntityFactory]:
 
     yield ModbusSensorDescription(
         key="max_discharge_current",
+        entity_registry_enabled_default=False,
         addresses=[
             ModbusAddressesSpec(input=[41008], models=Inv.H1_G1 | Inv.KH_PRE119),
             ModbusAddressesSpec(
@@ -2909,9 +2911,9 @@ def _configuration_entities() -> Iterable[EntityFactory]:
         validate=[Range(0, 50)],
     )
 
-    # Sensor kept for back compat
     yield ModbusSensorDescription(
         key="min_soc",
+        entity_registry_enabled_default=False,
         addresses=[
             ModbusAddressesSpec(input=[41009], models=Inv.H1_G1 | Inv.KH_PRE119),
             ModbusAddressesSpec(
@@ -2948,9 +2950,9 @@ def _configuration_entities() -> Iterable[EntityFactory]:
         validate=[Range(0, 100)],
     )
 
-    # Sensor kept for back compat
     yield ModbusSensorDescription(
         key="max_soc",
+        entity_registry_enabled_default=False,
         addresses=[
             ModbusAddressesSpec(input=[41010], models=Inv.H1_G1 | Inv.KH_PRE119),
             ModbusAddressesSpec(
@@ -2987,9 +2989,9 @@ def _configuration_entities() -> Iterable[EntityFactory]:
         validate=[Range(0, 100)],
     )
 
-    # Sensor kept for back compat
     yield ModbusSensorDescription(
         key="min_soc_on_grid",
+        entity_registry_enabled_default=False,
         addresses=[
             ModbusAddressesSpec(input=[41011], models=Inv.H1_G1 | Inv.KH_PRE119),
             ModbusAddressesSpec(
@@ -3030,6 +3032,7 @@ def _configuration_entities() -> Iterable[EntityFactory]:
     # Address list order [46617, 46616]: low-word register first (controller.read() convention)
     yield ModbusSensorDescription(
         key="export_power_limit",
+        entity_registry_enabled_default=False,
         addresses=[
             ModbusAddressesSpec(holding=[46617, 46616], models=Inv.KH_133 | Inv.H3_SMART | Inv.H3_PRO_SET),
         ],
@@ -3060,6 +3063,7 @@ def _configuration_entities() -> Iterable[EntityFactory]:
     # Address list order [46502, 46501]: low-word register first (controller.read() convention)
     yield ModbusSensorDescription(
         key="import_power_limit",
+        entity_registry_enabled_default=False,
         addresses=[
             ModbusAddressesSpec(holding=[46502, 46501], models=Inv.KH_133 | Inv.H3_SMART),
         ],

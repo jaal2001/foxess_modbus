@@ -20,6 +20,8 @@ from custom_components.foxess_modbus.const import INVERTER_BASE
 from custom_components.foxess_modbus.const import INVERTER_CONN
 from custom_components.foxess_modbus.const import UNIQUE_ID_PREFIX
 from custom_components.foxess_modbus.entities.entity_descriptions import ENTITIES
+from custom_components.foxess_modbus.entities.modbus_number import ModbusNumberDescription
+from custom_components.foxess_modbus.entities.modbus_sensor import ModbusSensorDescription
 from custom_components.foxess_modbus.inverter_profiles import INVERTER_PROFILES
 from custom_components.foxess_modbus.inverter_profiles import Version
 from custom_components.foxess_modbus.inverter_profiles import create_entities
@@ -102,3 +104,41 @@ def test_entities(
     entities.sort(key=lambda x: x.get("key", ""))
 
     assert entities == snapshot_json
+
+
+def test_read_only_settings_defaults() -> None:
+    """Only hide a setting's sensor when a matching control exists on that profile."""
+    controls = {
+        "min_soc",
+        "min_soc_on_grid",
+        "max_soc",
+        "max_charge_current",
+        "max_discharge_current",
+        "import_power_limit",
+        "export_power_limit",
+    }
+    seen: set[str] = set()
+    for profile in INVERTER_PROFILES.values():
+        for connection in profile.connection_types.values():
+            for inv in connection.versions.values():
+                settings = {}
+                for factory in ENTITIES:
+                    row = factory.serialize(inv, connection.register_type)
+                    if row and row["type"] in ("sensor", "number"):
+                        settings[row["type"], row["key"]] = (row, factory)
+
+                sensors = {key for kind, key in settings if kind == "sensor"}
+                numbers = {key for kind, key in settings if kind == "number"}
+                assert sensors & numbers == sensors & controls == numbers & controls
+                for key in sensors & numbers:
+                    sensor, reading = settings["sensor", key]
+                    number, control = settings["number", key]
+                    assert sensor["addresses"] == number["addresses"]
+                    assert sensor.get("scale") == number.get("scale")
+                    assert isinstance(reading, ModbusSensorDescription)
+                    assert isinstance(control, ModbusNumberDescription)
+                    assert reading.native_unit_of_measurement == control.native_unit_of_measurement
+                    assert not reading.entity_registry_enabled_default
+                    assert control.entity_registry_enabled_default
+                    seen.add(key)
+    assert seen == controls
