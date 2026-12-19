@@ -59,16 +59,18 @@ class LoadPowerDescription(ModbusSensorDescription):  # type: ignore[misc]
         return H3LoadSensor(controller, self, legacy or [])
 
 
-class H3LoadSensor(ModbusSensor):
+class H3Manager197Sensor(ModbusSensor):
     """Keep the same entity, switching register subscriptions only on firmware changes."""
 
-    def __init__(self, controller: EntityController, description: LoadPowerDescription, legacy: list[int]) -> None:
+    def __init__(
+        self, controller: EntityController, description: ModbusSensorDescription, legacy: list[int], modern: list[int]
+    ) -> None:
         rounding = description.round_to if controller.inverter_details.get(ROUND_SENSOR_VALUES) else None
         super().__init__(controller, description, legacy, rounding)
         self._legacy = legacy
-        self._meter = [description.h3_meter_address]
+        self._modern = modern
         if controller.read(_MANAGER, signed=False) == _MANAGER_197:
-            self._addresses = self._meter
+            self._addresses = self._modern
 
     @property
     def available(self) -> bool:
@@ -77,7 +79,7 @@ class H3LoadSensor(ModbusSensor):
     def update_callback(self, changed_addresses: set[int]) -> None:
         if _MANAGER in changed_addresses:
             firmware = self._controller.read(_MANAGER, signed=False)
-            selected = self._meter if firmware == _MANAGER_197 else self._legacy
+            selected = self._modern if firmware == _MANAGER_197 else self._legacy
             if selected != self._addresses:
                 self._controller.remove_modbus_entity(self)
                 self._addresses = selected
@@ -90,3 +92,11 @@ class H3LoadSensor(ModbusSensor):
                 return
         if self._addresses:
             super().update_callback(changed_addresses)
+
+
+class H3LoadSensor(H3Manager197Sensor):
+    """The controller expects the low word first, at the higher address."""
+
+    def __init__(self, controller: EntityController, description: LoadPowerDescription, legacy: list[int]) -> None:
+        high = description.h3_meter_address
+        super().__init__(controller, description, legacy, [high + 1, high])

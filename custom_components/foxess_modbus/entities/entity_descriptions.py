@@ -1345,7 +1345,7 @@ def _h3_current_voltage_power_entities() -> Iterable[EntityFactory]:
         key_suffix = f"_{phase}" if phase is not None else ""
         name_suffix = f" {phase}" if phase is not None else ""
         return LoadPowerDescription(
-            h3_meter_address={None: 31127, "R": 31129, "S": 31131, "T": 31133}[phase],
+            h3_meter_address={None: 39225, "R": 39219, "S": 39221, "T": 39223}[phase],
             key=f"load_power{key_suffix}",
             addresses=addresses,
             name=f"Load Power{name_suffix}",

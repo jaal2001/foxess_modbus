@@ -1,4 +1,4 @@
-"""H3 Classic PV telemetry on both sides of the manager 1.93 boundary."""
+"""H3 Classic telemetry on both sides of the manager 1.93 boundary."""
 
 from unittest.mock import MagicMock
 from unittest.mock import patch
@@ -8,6 +8,8 @@ import pytest
 from custom_components.foxess_modbus.common.types import Inv
 from custom_components.foxess_modbus.common.types import RegisterType
 from custom_components.foxess_modbus.entities.entity_descriptions import ENTITIES
+from custom_components.foxess_modbus.entities.h3_limits import h3_limits
+from custom_components.foxess_modbus.entities.h3_load_sensor import H3Manager197Sensor
 from custom_components.foxess_modbus.entities.h3_pv_sensor import H3PVSensor
 from custom_components.foxess_modbus.entities.h3_pv_sensor import PVDescription
 from custom_components.foxess_modbus.entities.h3_pv_sensor import pv_diagnostics
@@ -103,3 +105,63 @@ def test_switch_subscriptions() -> None:
 def test_excluded_profiles() -> None:
     assert sensors(controller_for({30018: 407}, "AC3"))["pv1_power"].addresses == [31002]
     assert sensors(controller_for({30018: 407}), Inv.H3_PRE180)["pv1_power"].addresses == [31002]
+
+
+@pytest.mark.parametrize("watts", [0, 150, 100000])
+def test_limit_readings(watts: int) -> None:
+    high, low = divmod(watts, 65536)
+    registers = {
+        30018: 407,
+        46616: 0,
+        46617: 60000,
+        46501: high,
+        46502: low,
+        46503: 40,
+        46504: 0,
+        46505: 0,
+        46506: 0,
+        48000: 0,
+    }
+    registers.update(dict.fromkeys(range(46507, 46515), 0))
+    for start in [48010, 48020]:
+        registers.update(dict(enumerate([0, 0, 0, 0, 25610, 10, 0], start)))
+    controller = controller_for(registers)
+    items = h3_limits(controller)
+    with patch.object(H3Manager197Sensor, "schedule_update_ha_state"):
+        for sensor in items:
+            assert not sensor.entity_description.entity_registry_enabled_default
+            sensor.update_callback(set(registers))
+        assert {s.entity_description.key: s.native_value for s in items} == {
+            "export_power_limit": 60000,
+            "import_power_limit": watts,
+            "peak_shaving_threshold_soc": 40,
+            "export_peak_limit": 0,
+            "charge_in_low_import": "No Mode",
+            "time_mode": "Disabled",
+            "time_group_1": "Disabled",
+            "time_group_2": "Disabled",
+            "low_import_window_1": "00:00-00:00",
+            "low_import_window_2": "00:00-00:00",
+        }
+        registers[30018] = 0x195
+        for sensor in items:
+            sensor.update_callback({30018})
+            assert not sensor.available and not sensor.addresses and sensor.native_value is None
+    controller.write_register.assert_not_called()
+    controller.write_registers.assert_not_called()
+
+
+def test_window_and_missing_word() -> None:
+    registers = {30018: 407, 46507: 10, 46508: 30, 46509: 11, 46510: 45, 46617: 60000}
+    controller = controller_for(registers)
+    items = {s.entity_description.key: s for s in h3_limits(controller)}
+    with patch.object(H3Manager197Sensor, "schedule_update_ha_state"):
+        window = items["low_import_window_1"]
+        window.update_callback(set(registers))
+        assert window.native_value == "10:30-11:45"
+        registers[46508] = 60
+        window.update_callback(set(registers))
+        assert window.native_value is None
+        export = items["export_power_limit"]
+        export.update_callback(set(registers))
+        assert export.native_value is None

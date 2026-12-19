@@ -13,6 +13,7 @@ from .const import INVERTER_BASE
 from .const import INVERTERS
 from .const import PARALLEL_SITE
 from .entities.connection_status_sensor import ConnectionStatusSensor
+from .entities.h3_limits import h3_limits
 from .entities.h3_load_sensor import ManagerProbe
 from .entities.h3_pv_sensor import H3PVSensor
 from .entities.h3_pv_sensor import pv_diagnostics
@@ -46,6 +47,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry, async_ad
         direct = create_entities(SensorEntity, controller, filter_depends_on_other_entites=False)
         if any(isinstance(sensor, H3PVSensor) for sensor in direct):
             direct.extend(pv_diagnostics(controller))
+            direct.extend(h3_limits(controller))
         if PARALLEL_SITE in entry.options:
             registry = er.async_get(hass)
             inputs = {}

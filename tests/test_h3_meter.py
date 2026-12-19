@@ -30,10 +30,10 @@ def _controller(model: str = "H3", *, enabled: bool = True) -> MagicMock:
 @pytest.mark.parametrize(
     ("key", "legacy", "modern", "watts"),
     [
-        ("load_power_R", [31029], 31129, 446),
-        ("load_power_S", [31030], 31131, 228),
-        ("load_power_T", [31031], 31133, 60),
-        ("load_power", [], 31127, 730),
+        ("load_power_R", [31029], 39220, 654),
+        ("load_power_S", [31030], 39222, 1484),
+        ("load_power_T", [31031], 39224, 73),
+        ("load_power", [], 39226, 2211),
     ],
 )
 def test_meter_registers(key: str, legacy: list[int], modern: int, watts: int) -> None:
@@ -46,7 +46,7 @@ def test_meter_registers(key: str, legacy: list[int], modern: int, watts: int) -
     controller.read.side_effect = lambda addr, **_kw: registers.get(addr if isinstance(addr, int) else addr[0])
     with patch.object(H3LoadSensor, "schedule_update_ha_state"):
         sensor.update_callback({30018})
-        assert sensor.addresses == [modern]
+        assert sensor.addresses == [modern, modern - 1]
         sensor.update_callback({modern})
         assert sensor.native_value == pytest.approx(watts / 1000)
         registers[modern] = 0

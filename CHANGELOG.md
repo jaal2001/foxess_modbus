@@ -1,5 +1,18 @@
 # FoxESS Modbus fork
 
+## 1.17.2b14
+
+- Use signed 32-bit household power on the metered H3 Classic with Manager 1.97. Keep phase AC power on the original map to preserve negative values.
+- Add ten optional read-only diagnostics per H3 Classic for stored power limits, peak shaving and time settings. No changes to write commands.
+
+## 1.17.2b13
+
+- Switch H3 Classic PV telemetry to per-string readings on Manager 1.93 and later. Preserve entity IDs and use the same inputs for parallel totals.
+
+## 1.17.2b12
+
+- Disable redundant read-only setting sensors on first registration. Existing registry choices remain unchanged.
+
 ## 1.17.2b11
 
 - Add daily and lifetime solar, yield, battery charge and battery discharge counters to the optional parallel preview. Use existing native kWh readings. Keep long-term statistics off during validation.
