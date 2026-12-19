@@ -2,6 +2,12 @@
 
 For a new installation, use the [README](../README.md). Existing installations use the same domain and directory as upstream. Never delete the configuration entry to switch repositories.
 
+## Upgrading to 1.17.2
+
+Keep the existing entry and take a full backup. Upgrades from 1.17.1 can migrate legacy device identifiers. A folder backup alone cannot reverse registry changes. Stop forced operation before updating. Check automations that use raw register actions or rely on forced operation resuming after communication failures.
+
+From Beta 15, both H3 Classic export controls gain an experimental label. Existing IDs and choices are retained. If previously enabled, review any automations and disable these controls unless deliberately testing them. Read-only diagnostics remain available separately. Check the [compatibility matrix](compatibility.md) for field evidence and the [parallel preview](site-preview.md) before choosing dashboard sources.
+
 ## What has been tested
 
 A manual replacement with v1.17.0 and a multi-inverter hardware test were reported successful on one installation. Automated tests cover configuration reloads, restarts, device and entity identity, rejected duplicates and optional retention after removal. They do not prove that every external consumer or historical statistic survived on your system.

@@ -1,5 +1,16 @@
 # FoxESS Modbus fork
 
+## 1.17.2
+
+Changes since 1.17.1. See the [hardware matrix](docs/compatibility.md) and [upgrade guide](docs/migration.md).
+
+- H3 Classic uses per-string PV readings from Manager 1.93 on the current profile. Manager 1.97 adds opt-in signed household readings on the metered unit and read-only limit and schedule diagnostics.
+- The metered Classic master supports optional Import Power Limit and Peak Shaving Threshold SoC controls with hardware readback. **Export Power Limit and Export Peak Limit remain experimental** and now carry that label in the UI. All four start disabled. Upgrades preserve existing choices.
+- The [parallel preview](docs/site-preview.md) combines power, weighted battery SoC and daily and lifetime energy for two inverters sharing a meter. Household load is counted once. Existing Energy dashboard sources remain unchanged.
+- Improve TCP framing, multi-register polling, invalid address recovery and PV unit conversion. Respect disabled devices and manual polling. Require a fresh forced-mode request after a communication failure.
+- Restrict user-initiated raw register actions to administrators. Validate input, reduce exposed connection details and publish ZIP checksums.
+- Migrate legacy device identifiers in place, add entry diagnostics and simplify battery sensor selection. Back up Home Assistant before upgrading.
+
 ## 1.17.2b15
 
 - Add four optional, initially disabled H3 Classic Manager 1.97 limit controls for metered inverters. In parallel systems only the configured master receives controls. Preserve existing sensors and read-only schedules.

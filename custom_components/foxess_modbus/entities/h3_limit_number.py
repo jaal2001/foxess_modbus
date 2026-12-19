@@ -42,6 +42,8 @@ class H3LimitNumber(ModbusNumber):
         self._target = addresses
         power = len(addresses) == 2
         self._minimum, self._maximum = (0, 60000) if power else (10, 100)
+        if key in ("export_power_limit", "export_peak_limit"):
+            name = f"{name} (experimental)"
         description = ModbusNumberDescription(
             key=key,
             name=f"Set {name}",

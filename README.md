@@ -43,7 +43,7 @@ See the documentation for details.
 
 ## Installation
 
-[Migration, updates and rollback](docs/migration.md) · [Changelog](CHANGELOG.md) · [Compatibility review](docs/compatibility.md)
+[Migration, updates and rollback](docs/migration.md) · [Changelog](CHANGELOG.md) · [Compatibility matrix](docs/compatibility.md)
 
 This is [jaal2001's fork](https://github.com/jaal2001/foxess_modbus) of [Nathan Marlor's integration](https://github.com/nathanmarlor/foxess_modbus). Report issues with this fork [here](https://github.com/jaal2001/foxess_modbus/issues).
 
@@ -61,9 +61,9 @@ For a manual test, back up Home Assistant and disable automatic updates for the 
 
 To add another inverter later, go to Settings > Devices and Services > FoxESS - Modbus > Configure > Add another inverter. If you have more than one inverter, you can remove one from the same menu. Your other inverters and their entities are left unchanged.
 
-### Home Assistant 2026.12 and Beta 8
+### Home Assistant 2026.12 and upgrades to 1.17.2
 
-Create a full Home Assistant backup before upgrading. Beta 8 updates legacy device identifiers in place. Restoring only the old integration directory does not restore the device registry. Keep the existing config entry. See the [compatibility review](docs/ha-2026-12.md).
+Create a full Home Assistant backup before upgrading. The integration updates legacy device identifiers in place. Restoring only the old integration directory does not restore the device registry. Keep the existing config entry. See the [compatibility review](docs/ha-2026-12.md).
 
 Automatic polling follows the entry's system option. Disable it only when you want manual reads. Use `homeassistant.update_entity` on a register sensor to refresh its inverter or on the parallel PV power sensor to refresh both. The configured capacity is static. Live parallel totals still expire after three polling intervals without a fresh sample. Explicit register actions remain available to authorized callers.
 
@@ -71,7 +71,7 @@ Force Charge and Force Discharge require automatic polling. A reload clears the 
 
 ### Read-only copies of settings
 
-Starting with 1.17.2b12, newly registered settings use the editable `number` entity by default. The matching read-only `sensor` starts disabled for minimum SoC, minimum SoC on grid, maximum SoC, maximum charge and discharge currents, and import and export power limits where supported.
+For most settings, new installations use the editable `number` entity by default. The matching read-only `sensor` starts disabled for minimum SoC, minimum SoC on grid, maximum SoC, maximum charge and discharge currents, and import and export power limits where supported.
 
 Upgrades preserve existing entity IDs and enabled states. To keep a read-only display or collect sensor statistics, enable the corresponding sensor under **Entities**. Before disabling an existing sensor, check dashboards, automations and history consumers. Changing a number can write to the inverter.
 
@@ -83,19 +83,28 @@ Only the selected inverters' battery management system (BMS) sensors are disable
 
 Upgrading from Beta 9 preserves existing entity settings. The previous automatic option is ignored. Diagnostics include polling, device families and meter assignment. Review the complete Home Assistant download before sharing it.
 
-### H3 household power (beta)
+### H3 household power
 
 In **Configure → Configure existing inverter → Advanced settings**, enable **Inverter connected to the shared meter** only on the inverter physically connected to the meter. See [parallel power and energy sensors](docs/site-preview.md). Leave this off on the slave, even if it reports the same total. This option is off by default and limited to one inverter per entry.
 
 With the current H3 profile, the first poll checks Manager register 30018. Only 1.97 selects signed 32-bit readings at 39225–39226 for total load and 39219–39224 for R/S/T. Allow a second poll for the new readings. The existing phase IDs are preserved. Other versions keep the old phase mapping. Disable the option to revert. The new load power sensor measures kW. The existing load energy counter remains in kWh. Verify against an independent meter before relying on these readings.
 
-### H3 Classic limit controls (beta)
+### H3 Classic limit controls
 
 On the current H3 Classic profile with the meter option enabled, four optional configuration entities start disabled. In a configured parallel pair only the designated metered master gets controls. Enable individual **Set** entities as needed. They require Manager 1.97 and a valid reading. Enabling them sends no settings. Each explicit change targets one inverter. Verify the result on its display and record the original setting before editing.
 
-The beta accepts whole watts from 0 to 60000 for Import Power Limit, Export Power Limit and Export Peak Limit, and 10–100% for Peak Shaving Threshold SoC. These are UI bounds. Observe the limits approved for your installation. Export Peak Limit must stay within Export Power Limit. The stored import setting alone does not confirm a grid charging cap. Writes were tested with mocks. [Upstream PR 1281](https://github.com/nathanmarlor/foxess_modbus/pull/1281) reports hardware tests on Manager 1.95. Parallel hardware effects on 1.97 remain unverified.
+| Control                               | Accepted input | Hardware evidence on Manager 1.97     |
+| ------------------------------------- | -------------- | ------------------------------------- |
+| Set Import Power Limit                | 0–60000 W      | 150 → 151 W read back on the master   |
+| Set Peak Shaving Threshold SoC        | 10–100%        | 40 → 41 → 40% read back on the master |
+| Set Export Power Limit (experimental) | 0–60000 W      | Read only in the field                |
+| Set Export Peak Limit (experimental)  | 0–60000 W      | Read only in the field                |
 
-### H3 Classic read-only limits and schedules (beta)
+**Leave both experimental export controls disabled during normal operation.** Existing choices from Beta 15 survive upgrades. Use the separate diagnostic sensors to monitor limits without enabling writes. The experimental label applies only to these H3 Classic controls.
+
+Inputs must be whole numbers. The accepted range does not establish a permitted grid limit. Export Peak Limit must stay within Export Power Limit. The integration checks the companion register before either export write. A stored import setting alone does not confirm a grid charging cap. See the [field results and limitations](docs/compatibility.md#h3-classic-limit-registers).
+
+### H3 Classic read-only limits and schedules
 
 On Manager 1.97, enable individual diagnostics under **Entities** as needed. Export Power Limit and Import Power Limit show the stored settings in W. Export Peak Limit is a separate peak shaving setting. Peak Shaving Threshold SoC, Charge In Low Import, two Low Import Windows, Time Mode and two Time Groups are also available. A stored limit or a configured window does not establish that it is active. Check Time Mode separately from the individual group flags. All ten diagnostics start disabled on each current-profile H3 Classic. On unverified firmware they stay unavailable and do not subscribe to the new settings registers.
 

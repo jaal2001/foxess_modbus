@@ -87,3 +87,17 @@ async def test_manager_change() -> None:
     controller.write_registers.assert_not_called()
     controller.inverter_details["h3_meter"] = False
     assert not limit_controls(controller)
+
+
+def test_experimental_labels_preserve_control_ids() -> None:
+    controls = limit_controls(device())
+    assert {control.entity_id for control in controls if "(experimental)" in str(control.entity_description.name)} == {
+        "number.test_export_power_limit",
+        "number.test_export_peak_limit",
+    }
+    assert {control.entity_id for control in controls} == {
+        "number.test_export_power_limit",
+        "number.test_import_power_limit",
+        "number.test_peak_shaving_threshold_soc",
+        "number.test_export_peak_limit",
+    }
