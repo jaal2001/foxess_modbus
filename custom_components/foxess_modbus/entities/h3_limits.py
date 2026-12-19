@@ -64,15 +64,18 @@ class _ScheduleSensor(H3Manager197Sensor):
             self.schedule_update_ha_state()
 
 
+LIMITS = (
+    ("export_power_limit", "Export Power Limit", [46617, 46616]),
+    ("import_power_limit", "Import Power Limit", [46502, 46501]),
+    ("peak_shaving_threshold_soc", "Peak Shaving Threshold SoC", [46503]),
+    ("export_peak_limit", "Export Peak Limit", [46505, 46504]),
+)
+
+
 def h3_limits(controller: EntityController) -> list[H3Manager197Sensor]:
     """Never infer whether a limit is active from its stored value."""
     result = []
-    for key, name, addresses in (
-        ("export_power_limit", "Export Power Limit", [46617, 46616]),
-        ("import_power_limit", "Import Power Limit", [46502, 46501]),
-        ("peak_shaving_threshold_soc", "Peak Shaving Threshold SoC", [46503]),
-        ("export_peak_limit", "Export Peak Limit", [46505, 46504]),
-    ):
+    for key, name, addresses in LIMITS:
         power = len(addresses) == 2
         description = ModbusSensorDescription(
             key=key,

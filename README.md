@@ -89,6 +89,12 @@ In **Configure → Configure existing inverter → Advanced settings**, enable *
 
 With the current H3 profile, the first poll checks Manager register 30018. Only 1.97 selects signed 32-bit readings at 39225–39226 for total load and 39219–39224 for R/S/T. Allow a second poll for the new readings. The existing phase IDs are preserved. Other versions keep the old phase mapping. Disable the option to revert. The new load power sensor measures kW. The existing load energy counter remains in kWh. Verify against an independent meter before relying on these readings.
 
+### H3 Classic limit controls (beta)
+
+On the current H3 Classic profile with the meter option enabled, four optional configuration entities start disabled. In a configured parallel pair only the designated metered master gets controls. Enable individual **Set** entities as needed. They require Manager 1.97 and a valid reading. Enabling them sends no settings. Each explicit change targets one inverter. Verify the result on its display and record the original setting before editing.
+
+The beta accepts whole watts from 0 to 60000 for Import Power Limit, Export Power Limit and Export Peak Limit, and 10–100% for Peak Shaving Threshold SoC. These are UI bounds. Observe the limits approved for your installation. Export Peak Limit must stay within Export Power Limit. The stored import setting alone does not confirm a grid charging cap. Writes were tested with mocks. [Upstream PR 1281](https://github.com/nathanmarlor/foxess_modbus/pull/1281) reports hardware tests on Manager 1.95. Parallel hardware effects on 1.97 remain unverified.
+
 ### H3 Classic read-only limits and schedules (beta)
 
 On Manager 1.97, enable individual diagnostics under **Entities** as needed. Export Power Limit and Import Power Limit show the stored settings in W. Export Peak Limit is a separate peak shaving setting. Peak Shaving Threshold SoC, Charge In Low Import, two Low Import Windows, Time Mode and two Time Groups are also available. A stored limit or a configured window does not establish that it is active. Check Time Mode separately from the individual group flags. All ten diagnostics start disabled on each current-profile H3 Classic. On unverified firmware they stay unavailable and do not subscribe to the new settings registers.

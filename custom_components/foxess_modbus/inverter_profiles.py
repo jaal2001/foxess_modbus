@@ -151,7 +151,7 @@ class InverterModelConnectionTypeProfile:
 
         assert None in versions
 
-    def _get_inv(self, controller: EntityController) -> Inv:
+    def get_inv(self, controller: EntityController) -> Inv:
         version_from_config = controller.inverter_details.get(INVERTER_VERSION)
 
         inverter_version = Version.parse(version_from_config) if version_from_config is not None else None
@@ -197,9 +197,7 @@ class InverterModelConnectionTypeProfile:
             if entity_factory.entity_type != entity_type:
                 continue
 
-            entity = entity_factory.create_entity_if_supported(
-                controller, self._get_inv(controller), self.register_type
-            )
+            entity = entity_factory.create_entity_if_supported(controller, self.get_inv(controller), self.register_type)
             if entity is not None:
                 result.append(entity)
 
@@ -212,7 +210,7 @@ class InverterModelConnectionTypeProfile:
 
         for charge_period_factory in CHARGE_PERIODS:
             charge_period = charge_period_factory.create_charge_period_config_if_supported(
-                controller, self._get_inv(controller), self.register_type
+                controller, self.get_inv(controller), self.register_type
             )
             if charge_period is not None:
                 result.append(charge_period)
@@ -220,7 +218,7 @@ class InverterModelConnectionTypeProfile:
         return result
 
     def create_remote_control_config(self, controller: EntityController) -> ModbusRemoteControlAddressConfig | None:
-        return REMOTE_CONTROL_DESCRIPTION.create_if_supported(controller, self._get_inv(controller), self.register_type)
+        return REMOTE_CONTROL_DESCRIPTION.create_if_supported(controller, self.get_inv(controller), self.register_type)
 
 
 class InverterModelProfile:

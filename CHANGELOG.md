@@ -1,5 +1,9 @@
 # FoxESS Modbus fork
 
+## 1.17.2b15
+
+- Add four optional, initially disabled H3 Classic Manager 1.97 limit controls for metered inverters. In parallel systems only the configured master receives controls. Preserve existing sensors and read-only schedules.
+
 ## 1.17.2b14
 
 - Use signed 32-bit household power on the metered H3 Classic with Manager 1.97. Keep phase AC power on the original map to preserve negative values.

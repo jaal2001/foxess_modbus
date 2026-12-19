@@ -1133,7 +1133,13 @@ async def test_h3_meter_only_on_selected_inverter(hass: HomeAssistant, fake_clie
     await hass.async_block_till_done()
     after = _entity_snapshot(hass, ENTRY_ID)
     assert all(after[key] == value for key, value in before.items())
-    assert set(after) - set(before) == {("sensor", f"foxess_modbus_{NEW_FRIENDLY_NAME}_load_power")}
+    assert set(after) - set(before) == {
+        ("sensor", f"foxess_modbus_{NEW_FRIENDLY_NAME}_load_power"),
+        ("number", f"foxess_modbus_{NEW_FRIENDLY_NAME}_export_power_limit"),
+        ("number", f"foxess_modbus_{NEW_FRIENDLY_NAME}_import_power_limit"),
+        ("number", f"foxess_modbus_{NEW_FRIENDLY_NAME}_peak_shaving_threshold_soc"),
+        ("number", f"foxess_modbus_{NEW_FRIENDLY_NAME}_export_peak_limit"),
+    }
     result = await set_meter(EXISTING_INVERTER_ID)
     assert result["errors"] == {"h3_meter": "meter_already_selected"}
     hass.config_entries.options.async_abort(result["flow_id"])
