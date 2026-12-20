@@ -69,6 +69,16 @@ Automatic polling follows the entry's system option. Disable it only when you wa
 
 Force Charge and Force Discharge require automatic polling. A reload clears the local request. An existing command may continue on the inverter until its watchdog expires. End forced operation before upgrading or switching polling off.
 
+### Lifetime energy readings
+
+From 1.17.3, a lifetime energy register that returns zero after a positive reading shows `unknown`. A dependent parallel total becomes unavailable until all required inputs are valid again. Check for a numeric state in automations. Converting missing readings to zero would reintroduce the drop.
+
+The filter covers solar generation, yield, battery charge and discharge, grid import, feed-in, input energy, load energy (`load_power_total`) and BMS energy throughput where these come from Modbus registers. Daily counters, power, SoC, remaining battery energy and locally integrated PV string counters keep their existing behavior.
+
+- A new counter can start at zero. Home Assistant restore data can seed the guard after restart. On first installation or without saved data the first positive reading starts protection.
+- Repeating zero for several minutes still counts as missing. After a real reset the next positive value is accepted even if lower. An exact zero after a reset stays unknown until then. Other nonzero drops are outside this filter.
+- In the integration diagnostics, `rejected_lifetime_zero_samples` counts suppressed readings per inverter and sensor since the last setup. Several polls can belong to one incident. Raw register actions remain unfiltered. Existing recorder data and statistics are unchanged.
+
 ### Read-only copies of settings
 
 For most settings, new installations use the editable `number` entity by default. The matching read-only `sensor` starts disabled for minimum SoC, minimum SoC on grid, maximum SoC, maximum charge and discharge currents, and import and export power limits where supported.

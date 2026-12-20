@@ -15,6 +15,7 @@ from homeassistant.config_entries import ConfigEntry
 
 if TYPE_CHECKING:
     from ..client.modbus_client import ModbusClient
+    from ..entities.modbus_sensor import LifetimeEnergySensor
     from ..modbus_controller import ModbusController
 
 
@@ -131,6 +132,7 @@ class RegisterPollType(IntEnum):
 
 class HassDataEntry(TypedDict):
     ready: NotRequired[bool]
+    lifetime_sensors: NotRequired[list[list["LifetimeEnergySensor"]]]
     battery_sensors: NotRequired[dict[str, set[str]]]
     controllers: list["ModbusController"]
     modbus_clients: list["ModbusClient"]

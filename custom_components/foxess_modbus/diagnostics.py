@@ -17,8 +17,10 @@ async def async_get_config_entry_diagnostics(_hass: HomeAssistant, entry: FoxCon
     """Build an allowlist. Exclude network details, names, errors and register data."""
     site = entry.options.get(PARALLEL_SITE, {})
     runtime = getattr(entry, "runtime_data", None)
-    devices = []
-    for controller in runtime["controllers"] if runtime and runtime.get("ready") else []:
+    devices: list[dict[str, Any]] = []
+    counters = runtime.get("lifetime_sensors", []) if runtime else []
+    controllers = runtime["controllers"] if runtime and runtime.get("ready") else []
+    for index, controller in enumerate(controllers):
         details = controller.inverter_details
         family = details.get(INVERTER_BASE)
         devices.append(
@@ -30,6 +32,12 @@ async def async_get_config_entry_diagnostics(_hass: HomeAssistant, entry: FoxCon
                 "max_read": details.get(MAX_READ) if type(details.get(MAX_READ)) is int else None,
             }
         )
+        if index < len(counters):
+            devices[-1]["rejected_lifetime_zero_samples"] = {
+                sensor.entity_description.key: sensor.rejected_zero_samples
+                for sensor in counters[index]
+                if sensor.rejected_zero_samples
+            }
     return {
         "entry_version": entry.version,
         "automatic_polling": not entry.pref_disable_polling,

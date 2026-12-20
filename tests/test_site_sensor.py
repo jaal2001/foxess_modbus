@@ -188,6 +188,15 @@ async def test_energy_counters(hass: HomeAssistant, peer_capacity: int) -> None:
             sensor = sensors[key]
             assert sensor.native_unit_of_measurement == "kWh"
             assert sensor.native_value == (n + 1) * (1 if not peer_capacity and key.startswith("battery_") else 3)
+        # A rejected zero on one unit must never become a partial site total.
+        total = sensors["solar_energy_total"]
+        peer = members["b"].sensors["solar_energy_total"]
+        setattr(peer, "native_value", None)  # noqa: B010
+        total.refresh()
+        assert not total.available and total.native_value is None
+        setattr(peer, "native_value", 4)  # noqa: B010
+        total.refresh()
+        assert total.available and total.native_value == 6
         today = sensors["solar_energy_today"]
         today._watches[0].day = dt_util.now().date() - timedelta(days=1)  # noqa: SLF001
         today.refresh()

@@ -1,5 +1,11 @@
 # FoxESS Modbus fork
 
+## 1.17.3
+
+- Treat transient zero readings on nine register-backed lifetime energy counters as unknown after a positive reading ([upstream #1349](https://github.com/nathanmarlor/foxess_modbus/issues/1349)). Keep initial zeros and daily resets. Accept the next positive reading after a genuine reset.
+- Preserve the last positive reference through Home Assistant restore data. Suppress partial parallel totals and expose rejected sample counts in diagnostics.
+- Tested against 81 paired solar and yield drops in a six-day history replay. Raw reads, entity IDs, state classes, inverter writes and previous statistics are unchanged.
+
 ## 1.17.2
 
 Changes since 1.17.1. See the [hardware matrix](docs/compatibility.md) and [upgrade guide](docs/migration.md).
