@@ -51,7 +51,7 @@ def test_lifetime_zero_burst_and_reset(key: str) -> None:
 
         update(0)
         assert sensor.native_value == 0
-        update(300)
+        update(10)
         original = sensor.native_value
         assert original
         update(None)
@@ -60,9 +60,9 @@ def test_lifetime_zero_burst_and_reset(key: str) -> None:
             update(0)
             assert sensor.native_value is None
         assert sensor.rejected_zero_samples == 200
-        update(300)
+        update(10)
         assert sensor.native_value == original
-        update(30)
+        update(1)
         assert sensor.native_value == pytest.approx(float(original) / 10)
 
 

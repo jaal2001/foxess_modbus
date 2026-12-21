@@ -6,9 +6,11 @@ from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.storage import Store
 
 from .common.types import FoxConfigEntry
 from .common.types import InverterModel
+from .const import DOMAIN
 from .const import INVERTER_BASE
 from .const import INVERTERS
 from .const import PARALLEL_SITE
@@ -18,6 +20,7 @@ from .entities.h3_load_sensor import ManagerProbe
 from .entities.h3_pv_sensor import H3PVSensor
 from .entities.h3_pv_sensor import pv_diagnostics
 from .entities.modbus_battery_sensor import ModbusBatterySensor
+from .entities.modbus_sensor import BatteryEnergySensor
 from .entities.modbus_sensor import LifetimeEnergySensor
 from .entities.modbus_sensor import ModbusSensor
 from .entities.site_sensor import SiteMember
@@ -39,6 +42,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry, async_ad
     entry.runtime_data["battery_sensors"] = battery_sensors
     lifetime_sensors: list[list[LifetimeEnergySensor]] = []
     entry.runtime_data["lifetime_sensors"] = lifetime_sensors
+    guarded: list[BatteryEnergySensor] = []
+    entry.runtime_data["battery_counters"] = guarded
     members = {}
     for identifier, controller in zip(entry.data[INVERTERS], controllers, strict=True):
         if controller.inverter_details[INVERTER_BASE] == InverterModel.H3:
@@ -48,7 +53,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry, async_ad
         # other sensors (like the integration sensors), otherwise HA crashes when trying to create the IntegrationSensor
         # because it can't find the sensor it depends on. See https://github.com/nathanmarlor/foxess_modbus/issues/886
         direct = create_entities(SensorEntity, controller, filter_depends_on_other_entites=False)
-        lifetime_sensors.append([sensor for sensor in direct if isinstance(sensor, LifetimeEnergySensor)])
+        for sensor in direct:
+            if isinstance(sensor, BatteryEnergySensor):
+                sensor.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.{identifier}.{sensor.entity_description.key}")
+                guarded.append(sensor)
+        lifetime_sensors.append(
+            [
+                sensor
+                for sensor in direct
+                if isinstance(sensor, LifetimeEnergySensor) and sensor.entity_description.key.endswith("_total")
+            ]
+        )
         if any(isinstance(sensor, H3PVSensor) for sensor in direct):
             direct.extend(pv_diagnostics(controller))
             direct.extend(h3_limits(controller))

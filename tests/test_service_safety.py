@@ -144,3 +144,36 @@ async def test_only_contiguous_charge_periods(last: int) -> None:
         with pytest.raises(HomeAssistantError, match="contiguous"):
             await _set_charge_periods(controller, periods)
         controller.write_registers.assert_not_called()
+
+
+async def test_resolve_battery_counter_admin_and_target(hass: HomeAssistant) -> None:
+    with patch("custom_components.foxess_modbus.websocket_api.register"):
+        assert await async_setup(hass, {})
+    entity_id = "sensor.test_battery_discharge_total"
+    sensor = MagicMock(entity_id=entity_id, hass=hass, async_correct=AsyncMock())
+    runtime = {"ready": True, "battery_counters": [sensor]}
+    entry = MagicMock(state=ConfigEntryState.LOADED, runtime_data=runtime)
+
+    async def invoke() -> None:
+        await hass.services.async_call(
+            DOMAIN,
+            "resolve_battery_counter",
+            {"entity_id": entity_id, "offset_kwh": 51.8},
+            blocking=True,
+            context=Context(user_id="reviewer"),
+        )
+
+    with (
+        patch.object(hass.auth, "async_get_user", AsyncMock()) as user,
+        patch.object(hass.config_entries, "async_entries", return_value=[entry]),
+    ):
+        user.return_value = MagicMock(is_admin=False)
+        with pytest.raises(Unauthorized):
+            await invoke()
+        sensor.async_correct.assert_not_called()
+        user.return_value = MagicMock(is_admin=True)
+        await invoke()
+        runtime["ready"] = False
+        with pytest.raises(HomeAssistantError):
+            await invoke()
+        sensor.async_correct.assert_awaited_once_with(51.8)

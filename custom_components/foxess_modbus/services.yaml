@@ -169,3 +169,27 @@ update_all_charge_periods:
           enable_charge_from_grid: false
       selector:
         object:
+
+resolve_battery_counter:
+  name: Resolve battery counter jump
+  description: Set the absolute local deduction for one blocked or corrected battery energy sensor. Zero accepts the raw counter. No inverter writes.
+  fields:
+    entity_id:
+      name: Battery energy sensor
+      required: true
+      selector:
+        entity:
+          filter:
+            - integration: foxess_modbus
+              domain: sensor
+    offset_kwh:
+      name: Total deduction
+      description: Enter the full confirmed offset. Daily corrections expire on rollover.
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          step: 0.01
+          unit_of_measurement: kWh
+          mode: box

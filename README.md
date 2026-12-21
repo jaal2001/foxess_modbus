@@ -73,11 +73,32 @@ Force Charge and Force Discharge require automatic polling. A reload clears the 
 
 From 1.17.3, a lifetime energy register that returns zero after a positive reading shows `unknown`. A dependent parallel total becomes unavailable until all required inputs are valid again. Check for a numeric state in automations. Converting missing readings to zero would reintroduce the drop.
 
-The filter covers solar generation, yield, battery charge and discharge, grid import, feed-in, input energy, load energy (`load_power_total`) and BMS energy throughput where these come from Modbus registers. Daily counters, power, SoC, remaining battery energy and locally integrated PV string counters keep their existing behavior.
+The filter covers solar generation, yield, battery charge and discharge, grid import, feed-in, input energy, load energy (`load_power_total`) and BMS energy throughput where these come from Modbus registers. The zero filter does not apply to daily counters, power, SoC, remaining battery energy or locally integrated PV string counters.
 
 - A new counter can start at zero. Home Assistant restore data can seed the guard after restart. On first installation or without saved data the first positive reading starts protection.
-- Repeating zero for several minutes still counts as missing. After a real reset the next positive value is accepted even if lower. An exact zero after a reset stays unknown until then. Other nonzero drops are outside this filter.
+- Repeating zero for several minutes still counts as missing. Without an active local correction, the next positive value after a real reset is accepted even if lower. An exact zero after a reset stays unknown until then. Other nonzero drops are outside this filter.
 - In the integration diagnostics, `rejected_lifetime_zero_samples` counts suppressed readings per inverter and sensor since the last setup. Several polls can belong to one incident. Raw register actions remain unfiltered. Existing recorder data and statistics are unchanged.
+
+### Battery counter jumps (1.17.4)
+
+Register-backed battery charge and discharge sensors (today and lifetime) check positive increments against elapsed time. The allowance is 1 kWh plus twice the rated inverter power (minimum rating used for this check 10 kW) multiplied by elapsed hours. This is a conservative heuristic. The first reading without a timed reference, small jumps and changes during long outages can escape detection.
+
+A suspect reading shows `unknown` and a dependent parallel total becomes unavailable. The allowance stops growing at the first suspect sample. A return to the accepted range restores normal reporting. Home Assistant restore data preserves the last reference and pending review when available.
+
+1. Inspect `counter_status`, `raw_kwh`, `reference_kwh` and `offset_kwh` under Developer Tools → States. Check independent readings and any firmware changes. The reference is the last accepted **raw** value. The current difference can include real usage.
+2. If the discrepancy persists, an administrator can use **Resolve battery counter jump** under Developer Tools → Actions. Select the affected inverter sensor. Review each counter separately. Enter the full confirmed local deduction, including any previous offset. Entering zero accepts the current raw reading and removes the correction. Both decisions can affect future statistics.
+3. Check the corrected value and the next increment. For a confirmed 51.8 kWh shift from 1455.9 to 1507.7 kWh the example below restores 1455.9 kWh. At 1507.8 kWh the sensor reports 1456.0 kWh.
+
+```yaml
+action: foxess_modbus.resolve_battery_counter
+data:
+  entity_id: sensor.inverter_battery_discharge_total
+  offset_kwh: 51.8
+```
+
+The action only accepts blocked or corrected counters. Confirmed deductions are saved locally per entry, inverter and sensor. A daily deduction clears on a lower reading or zero after the Home Assistant date changes. A stale previous-day value stays unknown until then. A lifetime deduction persists across restarts. A decrease while corrected requires review, for example after a device replacement. If the device itself reverses the shift, verify its reading before setting the deduction to zero.
+
+Raw Modbus reads and existing recorder statistics are unchanged. The action does not write to the inverter or repair a spike already recorded. Back up Home Assistant before changing integrations. Removing the entry or downgrading can expose the uncorrected reading.
 
 ### Read-only copies of settings
 

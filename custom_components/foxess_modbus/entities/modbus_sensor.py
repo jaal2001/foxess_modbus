@@ -10,20 +10,27 @@ from decimal import Decimal
 from typing import Any
 from typing import Callable
 from typing import cast
+from uuid import uuid4
 
 from homeassistant.components.sensor import RestoreSensor
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.components.sensor import SensorEntityDescription
 from homeassistant.components.sensor import SensorExtraStoredData
 from homeassistant.const import Platform
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import StateType
+from homeassistant.util import dt as dt_util
 
 from ..common.entity_controller import EntityController
 from ..common.types import Inv
 from ..common.types import RegisterType
 from ..const import ROUND_SENSOR_VALUES
 from .base_validator import BaseValidator
+from .battery_counter import BATTERY_COUNTERS
+from .battery_counter import BatteryCounter
+from .battery_counter import CounterData
 from .entity_factory import ENTITY_DESCRIPTION_KWARGS
 from .entity_factory import EntityFactory
 from .inverter_model_spec import ModbusAddressesSpec
@@ -71,6 +78,8 @@ class ModbusSensorDescription(SensorEntityDescription, EntityFactory):  # type: 
     ) -> Entity | None:
         addresses = self._addresses_for_inverter_model(self.addresses, inverter_model, register_type)
         round_to = self.round_to if controller.inverter_details.get(ROUND_SENSOR_VALUES, False) else None
+        if self.key in BATTERY_COUNTERS and addresses is not None:
+            return BatteryEnergySensor(controller, self, addresses, round_to)
         sensor_type = LifetimeEnergySensor if self.key in LIFETIME_ENERGY_KEYS else ModbusSensor
         return sensor_type(controller, self, addresses, round_to) if addresses is not None else None
 
@@ -111,7 +120,10 @@ class ModbusSensor(ModbusEntityMixin, SensorEntity):
         self.entity_id = self._get_entity_id(Platform.SENSOR)
 
     def _calculate_native_value(self) -> int | float | None:
-        """Return the value reported by the sensor."""
+        return self.read_validated_value()
+
+    def read_validated_value(self) -> int | float | None:
+        """Return the scaled register reading before applying any counter corrections."""
         entity_description = cast(ModbusSensorDescription, self.entity_description)
         original = self._controller.read(self._addresses, signed=entity_description.signed)
 
@@ -222,3 +234,80 @@ class LifetimeEnergySensor(ModbusSensor, RestoreSensor):
         if value is not None and value > 0:
             self._last_positive = value
         return value
+
+
+class BatteryEnergySensor(LifetimeEnergySensor):
+    """Hold implausible raw increments until recovery or an explicit local decision."""
+
+    store: Store[dict[str, Any]] | None = None
+    saving = False
+
+    def __init__(
+        self,
+        controller: EntityController,
+        entity_description: ModbusSensorDescription,
+        addresses: list[int],
+        round_to: float | None,
+    ) -> None:
+        super().__init__(controller, entity_description, addresses, round_to)
+        self.guard = BatteryCounter(entity_description.key.endswith("_today"))
+
+    async def async_added_to_hass(self) -> None:
+        saved = await self.async_get_last_extra_data()
+        state = saved.as_dict() if saved else {}
+        if state.get("native_unit_of_measurement") != self.native_unit_of_measurement:
+            state = {}
+        correction = await self.store.async_load() if self.store else None
+        self.guard.restore(state, correction or {})
+        await ModbusSensor.async_added_to_hass(self)
+
+    @property
+    def extra_restore_state_data(self) -> CounterData:
+        g = self.guard
+        return CounterData(
+            g.reference, self.native_unit_of_measurement, g.reference_time, g.blocked_at, g.day, g.revision, g.rejected
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        g = self.guard
+        if g.blocked_at is None and not g.offset:
+            return {}
+        return {
+            "counter_status": "blocked" if g.blocked_at is not None else "corrected",
+            "raw_kwh": g.raw,
+            "reference_kwh": g.reference,
+            "offset_kwh": g.offset,
+        }
+
+    def _calculate_native_value(self) -> int | float | None:
+        raw = self.read_validated_value()
+        g = self.guard
+        if not g.daily and raw == 0 and g.reference is not None and g.reference > 0:
+            self.rejected_zero_samples += 1
+            g.raw = None
+            return None
+        now = dt_util.now()
+        watts = self._controller.inverter_capacity
+        return g.read(raw, now.timestamp(), now.date().isoformat(), watts if isinstance(watts, int) else 0)
+
+    def _address_updated(self) -> None:
+        old = self.extra_state_attributes
+        value = self._attr_native_value
+        super()._address_updated()
+        if value == self._attr_native_value and old != self.extra_state_attributes:
+            self.schedule_update_ha_state()
+
+    async def async_correct(self, offset: float) -> None:
+        if self.store is None or self.saving or not self.available:
+            raise HomeAssistantError("Battery counter unavailable or busy")
+        now = dt_util.now()
+        decision = self.guard.decision(offset, now.timestamp(), now.date().isoformat(), uuid4().hex)
+        self.saving = True
+        try:
+            await self.store.async_save(decision)
+            self.guard.restore({}, decision)
+            self._address_updated()
+            self.schedule_update_ha_state()
+        finally:
+            self.saving = False

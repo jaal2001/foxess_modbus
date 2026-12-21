@@ -1,5 +1,11 @@
 # FoxESS Modbus fork
 
+## 1.17.4
+
+- Hold implausible positive jumps on register-backed battery charge and discharge counters (today and lifetime). This covers the 51.8 kWh BMS update incident reported in [upstream #1349](https://github.com/nathanmarlor/foxess_modbus/issues/1349#issuecomment-7913689743).
+- Expose pending readings as unknown and suppress dependent parallel totals. Resume automatically when readings return to the accepted range.
+- Add an [admin action](README.md#battery-counter-jumps-1174) to confirm a local offset or accept the raw reading per sensor. Daily offsets expire on rollover. Inverter registers and existing statistics are unchanged.
+
 ## 1.17.3
 
 - Treat transient zero readings on nine register-backed lifetime energy counters as unknown after a positive reading ([upstream #1349](https://github.com/nathanmarlor/foxess_modbus/issues/1349)). Keep initial zeros and daily resets. Accept the next positive reading after a genuine reset.
