@@ -69,6 +69,21 @@ Automatic polling follows the entry's system option. Disable it only when you wa
 
 Force Charge and Force Discharge require automatic polling. A reload clears the local request. An existing command may continue on the inverter until its watchdog expires. End forced operation before upgrading or switching polling off.
 
+### Energy Dashboard (1.17.6)
+
+Upgrading leaves the dashboard alone. Open **FoxESS - Modbus → Configure → Energy Dashboard** to add missing sources. Review the selection before saving.
+
+- Choose the connected PV strings. The list uses registered energy sensors from the loaded model and excludes disabled string power or energy sensors. Renamed sensors keep their IDs. An unused but enabled input can appear even when its power is zero. Deselect spare inputs. If the inverter's solar energy total is already used, its strings are skipped.
+- Select only inverters with a battery. A configured parallel system preselects positive capacities and excludes 0 kWh members. Outside a configured pair the battery selection starts empty. Both charge and discharge energy sensors must be enabled.
+- An existing grid source always takes priority. If there is no grid source, choose one inverter with a meter. For a configured parallel pair only the meter master is offered. With an independent utility meter, keep that source and leave the inverter meter unselected.
+- This is an additive operation. Deselecting an existing source leaves it in place. Check manually for equivalent template sensors and third-party totals before adding inputs. The integration cannot detect which physical strings they cover.
+
+For example, with PV1 on both inverters, a battery on the master only and an existing utility meter, select the two PV1 energy counters and only the master battery. The existing grid and its tariffs stay in place.
+
+During initial setup, the optional checkbox adds all enabled strings once, after registration. Select batteries and at most one meter explicitly. Leave the checkbox off to choose individual inputs later. Daily counters and parallel preview sensors are never added.
+
+**Repairing [#1368](https://github.com/nathanmarlor/foxess_modbus/issues/1368).** If Energy settings fail with a missing `stat_energy_from` key, open the integration's Energy Dashboard option. On modern Core versions a recognized old FoxESS grid configuration offers a separate conversion. Confirm to preserve the existing meter pairs and import/export prices in the current format. Reopen the option afterwards to add sources. Conversion requires matching enabled FoxESS import/export pairs. Unknown fields, unmatched meters and nonzero daily cost adjustments are left alone. Check old duplicate sources manually. No history is rewritten.
+
 ### Lifetime energy readings
 
 From 1.17.3, a lifetime energy register that returns zero after a positive reading shows `unknown`. A dependent parallel total becomes unavailable until all required inputs are valid again. Check for a numeric state in automations. Converting missing readings to zero would reintroduce the drop.

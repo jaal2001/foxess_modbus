@@ -134,6 +134,7 @@ class RegisterPollType(IntEnum):
 
 class HassDataEntry(TypedDict):
     ready: NotRequired[bool]
+    energy_sensors: NotRequired[dict[str, dict[str, str]]]
     daily_sensors: NotRequired[list[list["DailyEnergySensor | BatteryEnergySensor"]]]
     battery_counters: NotRequired[list["BatteryEnergySensor"]]
     lifetime_sensors: NotRequired[list[list["LifetimeEnergySensor"]]]

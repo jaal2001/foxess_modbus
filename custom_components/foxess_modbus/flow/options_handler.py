@@ -26,6 +26,12 @@ from ..const import PARALLEL_SITE
 from ..const import POLL_RATE
 from ..const import ROUND_SENSOR_VALUES
 from ..const import UNIQUE_ID_PREFIX
+from ..energy_dashboard import PV_KEY
+from ..energy_dashboard import apply_sources
+from ..energy_dashboard import available_sensors
+from ..energy_dashboard import existing_sources
+from ..energy_dashboard import repair_grid
+from ..energy_dashboard import selection_fields
 from ..identity import device_key
 from ..inverter_adapters import ADAPTERS
 from ..inverter_profiles import Version
@@ -60,7 +66,61 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
             menu_options.append(PARALLEL_SITE)
         if self._battery_candidates():
             menu_options.append("battery_setup")
+        runtime = getattr(self._config, "runtime_data", None)
+        if runtime and runtime.get("ready") and runtime.get("energy_sensors"):
+            menu_options.append("energy_dashboard")
         return self.async_show_menu(step_id="init", menu_options=menu_options)
+
+    async def async_step_energy_dashboard(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Only append selected sources. Closing the form leaves preferences unchanged."""
+        devices = available_sensors(self.hass, self._config)
+        configured = self._configured_inverters()
+        site = self._config.options.get(PARALLEL_SITE, {})
+        pair = self._site_pair()
+        if site and (not pair or pair[0] != site.get("master") or set(site.get("capacities", {})) != set(devices)):
+            return self.async_abort(reason="energy_site_changed")
+        master = pair[0] if pair else ""
+        labels = {k: configured[k].get(FRIENDLY_NAME) or configured[k][INVERTER_MODEL] for k in devices}
+        batteries = [
+            k
+            for k, ids in devices.items()
+            if "battery_charge_total" in ids
+            and "battery_discharge_total" in ids
+            and (not site or site["capacities"][k] > 0)
+        ]
+        meters = [
+            k
+            for k, ids in devices.items()
+            if "grid_consumption_energy_total" in ids and "feed_in_energy_total" in ids and (not master or master == k)
+        ]
+        strings = [v for ids in devices.values() for k, v in ids.items() if PV_KEY.fullmatch(k)]
+        existing = await existing_sources(self.hass)
+        if any(source["type"] == "grid" for source in existing):
+            meters = []
+        fields = selection_fields(labels, batteries, meters, master if site else "")
+        if any(repair_grid(source, devices) for source in existing):
+            fields = {vol.Required("repair_grid", default=False): bool}
+            strings = []
+        if not fields and not strings:
+            return self.async_abort(reason="energy_unchanged")
+        if strings:
+            fields[vol.Optional("solar", default=strings)] = selector(
+                {"select": {"multiple": True, "mode": "list", "options": strings}}
+            )
+        if user_input is not None:
+            selection = {
+                "repair_grid": user_input.get("repair_grid", False),
+                "solar": user_input.get("solar", []),
+                "batteries": [k for k in user_input.get("batteries", []) if k in batteries],
+                "meter": user_input.get("meter") if user_input.get("meter") in meters else None,
+            }
+            try:
+                changed = await apply_sources(self.hass, self._config, selection)
+            except Exception:
+                _LOGGER.exception("Unable to configure the Energy Dashboard")
+                return self.async_abort(reason="energy_invalid")
+            return self.async_abort(reason="energy_added" if changed else "energy_unchanged")
+        return self.async_show_form(step_id="energy_dashboard", data_schema=vol.Schema(fields))
 
     def _battery_candidates(self) -> dict[str, set[str]]:
         """Only offer sensors from the loaded profile, excluding known positive capacities."""

@@ -1,6 +1,15 @@
-# Compatibility matrix for 1.17.2
+# Compatibility matrix through 1.17.6
 
-Field results describe one parallel installation running the 1.17.2 betas. The stable release keeps the Beta 15 register map and write logic. Simulation covers software behavior only.
+Field results describe one parallel installation running the 1.17.2 betas. The 1.17.6 dashboard changes do not change the inverter register map or write logic. Simulation covers software behavior only.
+
+## Energy Dashboard
+
+| Environment              | Coverage                                                                                                                                                                      |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home Assistant 2026.12.2 | Unified grid schema, battery validation, explicit legacy grid conversion, existing external meter and tariff retention. Simulated Classic pair and Classic with Smart or Pro. |
+| Home Assistant 2025.8    | Legacy grid schema, initial setup, options, enabled sensors and repeat setup in the primary test suite.                                                                       |
+
+See the [source selection and repair guide](../README.md#energy-dashboard-1176). Physical string wiring and battery presence require user confirmation.
 
 ## Inverters and transport
 

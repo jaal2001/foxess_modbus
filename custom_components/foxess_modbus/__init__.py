@@ -42,6 +42,9 @@ from .const import STARTUP_MESSAGE
 from .const import TCP
 from .const import UDP
 from .const import UNIQUE_ID_PREFIX
+from .energy_dashboard import REQUEST
+from .energy_dashboard import UNIFIED
+from .energy_dashboard import apply_sources
 from .identity import migrate_devices
 from .inverter_adapters import ADAPTERS
 from .inverter_profiles import inverter_connection_type_profile_from_config
@@ -131,9 +134,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry) -> bool:
     entry.runtime_data = HassDataEntry(
         controllers=controllers,
         modbus_clients=list(clients.values()),
-        unload=entry.add_update_listener(async_reload_entry),
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if REQUEST in entry.data:
+        # Consume this one-time opt-in before installing the reload listener.
+        updated = dict(entry.data)
+        request = updated.pop(REQUEST)
+        hass.config_entries.async_update_entry(entry, data=updated)
+        try:
+            await apply_sources(hass, entry, request)
+        except Exception:
+            _LOGGER.exception("Energy Dashboard setup failed. Retry from the integration options")
+    entry.runtime_data["unload"] = entry.add_update_listener(async_reload_entry)
     entry.runtime_data["ready"] = True
 
     return True
@@ -192,6 +204,10 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) ->
 
         data = new_data
         version = 2
+
+    if version == 2 and UNIFIED:
+        # Current HA owns dashboard migrations. Never write the retired flow arrays.
+        version = 3
 
     if version == 2:
         # Fix a badly-set-up energy dashboard

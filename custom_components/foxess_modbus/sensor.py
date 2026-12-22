@@ -47,6 +47,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry, async_ad
     entry.runtime_data["daily_sensors"] = daily
     guarded: list[BatteryEnergySensor] = []
     entry.runtime_data["battery_counters"] = guarded
+    energy_sensors: dict[str, dict[str, str]] = {}
+    entry.runtime_data["energy_sensors"] = energy_sensors
     members = {}
     for identifier, controller in zip(entry.data[INVERTERS], controllers, strict=True):
         if controller.inverter_details[INVERTER_BASE] == InverterModel.H3:
@@ -94,6 +96,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry, async_ad
             members[identifier] = SiteMember(controller, inputs)
         battery_sensors[identifier] = {sensor.unique_id for sensor in direct if isinstance(sensor, ModbusBatterySensor)}
         async_add_devices(direct)
-        async_add_devices(create_entities(SensorEntity, controller, filter_depends_on_other_entites=True))
+        derived = create_entities(SensorEntity, controller, filter_depends_on_other_entites=True)
+        async_add_devices(derived)
+        energy_sensors[identifier] = {
+            item.entity_description.key: item.unique_id
+            for item in [*direct, *derived]
+            if getattr(item, "entity_description", None)
+            and item.unique_id
+            and item.entity_description.key.endswith(("_total", "_power"))
+        }
     if members:
         async_add_devices(site_sensors(entry.entry_id, site, members))

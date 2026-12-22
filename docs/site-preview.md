@@ -21,7 +21,7 @@ The preview includes today and lifetime kWh values for solar generation, yield, 
 
 Each inverter supplies its own set of PV inputs. A user-disabled spare channel is excluded on integration setup. Reload after changing which strings are enabled. Keep all connected channels enabled. A missing or invalid reading on an included input prevents a partial total. The H3 Smart profile exposes up to four channels and H3 Pro up to six. Selecting the meter on these models identifies the master only. The H3 Manager 1.97 register mapping remains limited to the original H3.
 
-Household load remains the single master reading. Never add duplicate shared meter readings. Grid totals, long-term statistics and energy dashboard changes are excluded. The new counters are preview readings. Keep existing Energy dashboard sources until the counters have been verified. Compare both inverters under production against a separate reference before relying on PV or AC sums. Verify daily and lifetime deltas and day rollover separately.
+Household load remains the single master reading. Never add duplicate shared meter readings. Enabling the preview does not edit grid totals, long-term statistics or the Energy Dashboard. The separate [Energy Dashboard option](../README.md#energy-dashboard-1176) can add individual inverter sources. The new counters are preview readings. Keep existing Energy dashboard sources until the counters have been verified. Compare both inverters under production against a separate reference before relying on PV or AC sums. Verify daily and lifetime deltas and day rollover separately.
 
 ## H3 Classic PV measurements
 

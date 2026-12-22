@@ -58,9 +58,11 @@
         }
       },
       "energy": {
-        "description": "Achtung: Dadurch werden bestehende Einstellungen überschrieben.\nWir empfehlen, die Konfiguration unter {energy_link} zu überprüfen.",
+        "description": "Optional alle aktiven PV-Strings hinzufügen. Nur Wechselrichter mit angeschlossener Batterie auswählen. Bei gemeinsamem Zähler nur den Master wählen. Vorhandene Netzquellen bleiben erhalten. Für einzelne Strings später unter Konfigurieren auswählen. {energy_link}",
         "data": {
-          "energy_dashboard": "Energie-Dashboard automatisch konfigurieren"
+          "energy_dashboard": "Energiequellen nach der Einrichtung ergänzen",
+          "batteries": "Wechselrichter mit Batterie",
+          "meter": "Wechselrichter mit Netzzähler"
         }
       }
     },
@@ -92,7 +94,8 @@
           "add_inverter": "Weiteren Wechselrichter hinzufügen",
           "remove_inverter": "Wechselrichter entfernen",
           "parallel_site": "Parallelanlage (Vorschau)",
-          "battery_setup": "Batteriesensoren einrichten"
+          "battery_setup": "Batteriesensoren einrichten",
+          "energy_dashboard": "Energie-Dashboard"
         }
       },
       "remove_inverter": {
@@ -210,6 +213,16 @@
         "data": {
           "without_battery": "Wechselrichter ohne Batterie"
         }
+      },
+      "energy_dashboard": {
+        "title": "Energie-Dashboard",
+        "description": "Nur angeschlossene PV-Strings und Batterien auswählen. Vorhandene Quellen bleiben erhalten. Bei einem vorhandenen Netzanschluss wird kein weiterer ergänzt. Bei Parallelanlagen wird nur der gemeinsame Zähler am Master angeboten.",
+        "data": {
+          "batteries": "Wechselrichter mit Batterie",
+          "meter": "Wechselrichter mit Netzzähler",
+          "solar": "PV-Strings",
+          "repair_grid": "Alte FoxESS-Netzeinträge ins aktuelle HA-Format übernehmen. Alle Zähler und Preise bleiben erhalten. Keine weiteren Quellen ergänzen."
+        }
       }
     },
     "error": {
@@ -230,7 +243,11 @@
       "meter_already_selected": "Deaktiviere zuerst die Zähleroption am anderen Wechselrichter."
     },
     "abort": {
-      "cannot_remove_last_inverter": "Du kannst deinen einzigen Wechselrichter nicht entfernen. Entferne stattdessen die Integration."
+      "cannot_remove_last_inverter": "Du kannst deinen einzigen Wechselrichter nicht entfernen. Entferne stattdessen die Integration.",
+      "energy_added": "Energie-Dashboard aktualisiert. Bitte die Quellen prüfen.",
+      "energy_unchanged": "Keine neuen Energiequellen ausgewählt oder verfügbar.",
+      "energy_site_changed": "Bitte die Zuordnung der Parallelanlage prüfen.",
+      "energy_invalid": "Das Energie-Dashboard konnte nicht aktualisiert werden. Bitte das Protokoll prüfen."
     }
   },
   "selector": {
@@ -261,6 +278,11 @@
         "waveshare_rs485_to_eth_b": "Waveshare Modbus RTU Relay",
         "ebyte_na111_series": "Ebyte NA111 series (NA111 / -A / -E / -M)",
         "network_other": "Sonstige"
+      }
+    },
+    "energy_meter": {
+      "options": {
+        "none": "Keinen Netzzähler hinzufügen"
       }
     }
   },

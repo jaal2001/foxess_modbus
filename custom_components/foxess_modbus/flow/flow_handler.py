@@ -7,13 +7,6 @@ from typing import Callable
 
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.components.energy import data
-from homeassistant.components.energy.data import BatterySourceType
-from homeassistant.components.energy.data import EnergyPreferencesUpdate
-from homeassistant.components.energy.data import FlowFromGridSourceType
-from homeassistant.components.energy.data import FlowToGridSourceType
-from homeassistant.components.energy.data import GridSourceType
-from homeassistant.components.energy.data import SolarSourceType
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import callback
 from homeassistant.helpers.selector import selector
@@ -22,6 +15,8 @@ from ..const import CONFIG_ENTRY_TITLE
 from ..const import CONFIG_SAVE_TIME
 from ..const import DOMAIN
 from ..const import INVERTERS
+from ..energy_dashboard import REQUEST
+from ..energy_dashboard import selection_fields
 from ..inverter_adapters import ADAPTERS
 from ..inverter_adapters import InverterAdapter
 from ..inverter_adapters import InverterAdapterType
@@ -96,13 +91,22 @@ class FlowHandler(FlowHandlerMixin, config_entries.ConfigFlow, domain=DOMAIN):
         """Let the user choose whether to set up the energy dashboard"""
 
         async def body(user_input: dict[str, Any]) -> ConfigFlowResult:
+            config = self._create_entry_data()
             if user_input["energy_dashboard"]:
-                await self._setup_energy_dashboard()
-            return self.async_create_entry(title=CONFIG_ENTRY_TITLE, data=self._create_entry_data())
+                keys = {str(i): key for i, key in enumerate(config[INVERTERS])}
+                config[REQUEST] = {
+                    "batteries": [keys[k] for k in user_input.get("batteries", []) if k in keys],
+                    "meter": keys.get(user_input.get("meter", "none")),
+                }
+            return self.async_create_entry(title=CONFIG_ENTRY_TITLE, data=config)
 
+        labels = {
+            str(i): f"{i + 1}. {inv.friendly_name or inv.inverter_model}" for i, inv in enumerate(self._all_inverters)
+        }
         schema = vol.Schema(
             {
                 vol.Required("energy_dashboard", default=False): bool,
+                **selection_fields(labels, list(labels), list(labels)),
             }
         )
 
@@ -161,62 +165,6 @@ class FlowHandler(FlowHandlerMixin, config_entries.ConfigFlow, domain=DOMAIN):
             schema,
             description_placeholders=description_placeholders,
         )
-
-    async def _setup_energy_dashboard(self) -> None:
-        """Setup Energy Dashboard"""
-
-        manager = await data.async_get_manager(self.hass)
-
-        entity_id_prefixes = [x.entity_id_prefix for x in self._all_inverters]
-
-        def _prefix_name(name: str | None) -> str:
-            return f"sensor.{name}_" if name else "sensor."
-
-        energy_prefs = EnergyPreferencesUpdate(energy_sources=[])  # type: ignore
-        for entity_id_prefix in entity_id_prefixes:
-            name_prefix = _prefix_name(entity_id_prefix)
-            energy_prefs["energy_sources"].extend(
-                [
-                    SolarSourceType(
-                        type="solar",
-                        stat_energy_from=f"{name_prefix}pv1_energy_total",
-                        config_entry_solar_forecast=None,
-                    ),
-                    SolarSourceType(
-                        type="solar",
-                        stat_energy_from=f"{name_prefix}pv2_energy_total",
-                        config_entry_solar_forecast=None,
-                    ),
-                    BatterySourceType(
-                        type="battery",
-                        stat_energy_to=f"{name_prefix}battery_charge_total",
-                        stat_energy_from=f"{name_prefix}battery_discharge_total",
-                    ),
-                ]
-            )
-
-        grid_source = GridSourceType(type="grid", flow_from=[], flow_to=[], cost_adjustment_day=0.0)
-        for entity_id_prefix in entity_id_prefixes:
-            name_prefix = _prefix_name(entity_id_prefix)
-            grid_source["flow_from"].append(
-                FlowFromGridSourceType(
-                    stat_energy_from=f"{name_prefix}grid_consumption_energy_total",
-                    stat_cost=None,
-                    entity_energy_price=None,
-                    number_energy_price=None,
-                )
-            )
-            grid_source["flow_to"].append(
-                FlowToGridSourceType(
-                    stat_energy_to=f"{name_prefix}feed_in_energy_total",
-                    stat_compensation=None,
-                    entity_energy_price=None,
-                    number_energy_price=None,
-                )
-            )
-        energy_prefs["energy_sources"].append(grid_source)
-
-        await manager.async_update(energy_prefs)
 
     @staticmethod
     @callback

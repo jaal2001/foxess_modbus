@@ -1,5 +1,12 @@
 # FoxESS Modbus fork
 
+## 1.17.6
+
+- Fix [#1368](https://github.com/nathanmarlor/foxess_modbus/issues/1368) by using the grid schema of the installed Home Assistant version. Validate the complete source list before updating it. Offer explicit conversion of recognized legacy FoxESS grid pairs.
+- Preserve existing sources, including independent meters, tariffs and forecasts. Repeat setup without adding duplicate sources.
+- [Select enabled PV strings and battery-equipped inverters](README.md#energy-dashboard-1176) from Configure → Energy Dashboard. For configured parallel pairs, exclude 0 kWh members from battery sources and use only the shared meter master.
+- Initial dashboard setup remains optional. Upgrades leave dashboard preferences unchanged.
+
 ## 1.17.5
 
 - Suppress same-day zero readings after a positive value on eight daily energy counters ([upstream #1349](https://github.com/nathanmarlor/foxess_modbus/issues/1349#issuecomment-7945517148)). Preserve the battery jump baseline and confirmed deductions.

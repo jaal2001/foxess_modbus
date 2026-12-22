@@ -58,9 +58,11 @@
         }
       },
       "energy": {
-        "description": "Warning: this will overwrite any existing settings.\nWe recommend checking the configuration at {energy_link}.",
+        "description": "Optionally add all enabled PV strings. Select only inverters with a battery. For a shared meter choose the master. An existing grid source takes priority. To select individual strings later, use Configure. {energy_link}",
         "data": {
-          "energy_dashboard": "Automatically configure the Energy Dashboard"
+          "energy_dashboard": "Add energy sources after setup",
+          "batteries": "Inverters with batteries",
+          "meter": "Inverter with grid meter"
         }
       }
     },
@@ -92,7 +94,8 @@
           "add_inverter": "Add another inverter",
           "remove_inverter": "Remove an inverter",
           "parallel_site": "Parallel system (preview)",
-          "battery_setup": "Set up battery sensors"
+          "battery_setup": "Set up battery sensors",
+          "energy_dashboard": "Energy Dashboard"
         }
       },
       "remove_inverter": {
@@ -210,6 +213,16 @@
         "data": {
           "without_battery": "Inverters without a battery"
         }
+      },
+      "energy_dashboard": {
+        "title": "Energy Dashboard",
+        "description": "Select connected PV strings and batteries only. Existing sources are preserved. A grid meter is added only if none exists. Parallel systems offer only the master meter.",
+        "data": {
+          "batteries": "Inverters with batteries",
+          "meter": "Inverter with grid meter",
+          "solar": "PV strings",
+          "repair_grid": "Convert old FoxESS grid entries to the current HA format. Keep all meters and prices. Add no other sources."
+        }
       }
     },
     "error": {
@@ -230,7 +243,11 @@
       "meter_already_selected": "Disable the meter option on the other inverter first."
     },
     "abort": {
-      "cannot_remove_last_inverter": "You can't remove your only inverter. To remove it, delete the integration instead"
+      "cannot_remove_last_inverter": "You can't remove your only inverter. To remove it, delete the integration instead",
+      "energy_added": "Energy Dashboard updated. Check the sources.",
+      "energy_unchanged": "No new energy sources selected or available.",
+      "energy_site_changed": "Check the parallel system configuration.",
+      "energy_invalid": "Unable to update the Energy Dashboard. Check the log."
     }
   },
   "selector": {
@@ -261,6 +278,11 @@
         "waveshare_rs485_to_eth_b": "Waveshare Modbus RTU Relay",
         "ebyte_na111_series": "Ebyte NA111 series (NA111 / -A / -E / -M)",
         "network_other": "Other"
+      }
+    },
+    "energy_meter": {
+      "options": {
+        "none": "Do not add a grid meter"
       }
     }
   },

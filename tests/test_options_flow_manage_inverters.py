@@ -34,6 +34,7 @@ from custom_components.foxess_modbus.common.exceptions import AutoconnectFailedE
 from custom_components.foxess_modbus.common.exceptions import UnsupportedInverterError
 from custom_components.foxess_modbus.const import DOMAIN
 from custom_components.foxess_modbus.const import INVERTERS
+from custom_components.foxess_modbus.energy_dashboard import grid_source
 from custom_components.foxess_modbus.identity import device_key
 from custom_components.foxess_modbus.vendor.pymodbus import ConnectionException
 
@@ -195,7 +196,7 @@ async def _start_add_inverter(hass: HomeAssistant, entry_id: str) -> ConfigFlowR
     assert entry is not None
     expected_menu = ["select_inverter", "add_inverter"]
     if entry.state is ConfigEntryState.LOADED:
-        expected_menu.append("battery_setup")
+        expected_menu.extend(["battery_setup", "energy_dashboard"])
     assert result["menu_options"] == expected_menu
 
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "add_inverter"})
@@ -263,7 +264,7 @@ def test_network_access_is_blocked() -> None:
 async def test_options_menu_offers_add_inverter(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
     result = await hass.config_entries.options.async_init(loaded_entry.entry_id)
     assert result["type"] is FlowResultType.MENU
-    assert result["menu_options"] == ["select_inverter", "add_inverter", "battery_setup"]
+    assert result["menu_options"] == ["select_inverter", "add_inverter", "battery_setup", "energy_dashboard"]
 
 
 async def test_configure_existing_single_inverter_unchanged(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
@@ -744,7 +745,13 @@ def _split_by_inverter(snapshot: Snapshot) -> tuple[Snapshot, Snapshot]:
 
 async def _start_remove(hass: HomeAssistant, inverter_id: str) -> ConfigFlowResult:
     result: ConfigFlowResult = await hass.config_entries.options.async_init(ENTRY_ID)
-    assert result["menu_options"] == ["select_inverter", "add_inverter", "remove_inverter", "battery_setup"]
+    assert result["menu_options"] == [
+        "select_inverter",
+        "add_inverter",
+        "remove_inverter",
+        "battery_setup",
+        "energy_dashboard",
+    ]
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "remove_inverter"})
     assert result["step_id"] == "remove_inverter"
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"inverter": inverter_id})
@@ -1367,3 +1374,67 @@ async def test_battery_setup_without_parallel_meter(hass: HomeAssistant, two_inv
     for eid in ["sensor.fox_h3_pro_battery_soc_1", "sensor.fox_h3_10kw_battery_soc"]:
         row = registry.async_get(eid)
         assert row and row.disabled_by is er.RegistryEntryDisabler.USER
+
+
+async def test_energy_options_preserve_existing_grid(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
+    manager = MagicMock()
+    grid = grid_source("sensor.external_import", "sensor.external_export")
+    if "flow_from" in grid:
+        grid["flow_from"][0]["number_energy_price"] = 0.29
+        grid["flow_to"][0]["number_energy_price"] = 0.07
+    else:
+        grid.update(number_energy_price=0.29, number_energy_price_export=0.07)
+    manager.data = {"energy_sources": [grid]}
+    manager.async_update = AsyncMock()
+    with patch(
+        "custom_components.foxess_modbus.energy_dashboard.data.async_get_manager", AsyncMock(return_value=manager)
+    ):
+        menu = await hass.config_entries.options.async_init(loaded_entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            menu["flow_id"], {"next_step_id": "energy_dashboard"}
+        )
+        assert result["type"] is FlowResultType.FORM
+        assert "meter" not in result["data_schema"].schema
+        result = await hass.config_entries.options.async_configure(
+            menu["flow_id"], {"solar": ["sensor.fox_h3_pro_pv3_energy_total"], "batteries": []}
+        )
+        assert result["reason"] == "energy_added"
+        manager.async_update.assert_awaited_once()
+        assert manager.async_update.await_args is not None
+        updated = manager.async_update.await_args.args[0]
+        assert list(updated) == ["energy_sources"]
+        assert updated["energy_sources"] == [
+            grid,
+            {
+                "type": "solar",
+                "stat_energy_from": "sensor.fox_h3_pro_pv3_energy_total",
+                "config_entry_solar_forecast": None,
+            },
+        ]
+
+
+@pytest.mark.usefixtures("autodetect", "fake_clients")
+async def test_energy_initial_opt_in_once(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    for fields in ({"adapter_type": "network"}, {"adapter_model": "elfin_ew11"}):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], fields)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], _tcp_input(result, NEW_HOST))
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"autogenerate_entity_id_prefix": True})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"next_step_id": "energy"})
+    manager = MagicMock(data=None, async_update=AsyncMock())
+    with patch(
+        "custom_components.foxess_modbus.energy_dashboard.data.async_get_manager", AsyncMock(return_value=manager)
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"energy_dashboard": True, "batteries": [], "meter": "0"}
+        )
+        await hass.async_block_till_done()
+        entry = result["result"]
+        assert entry.state is ConfigEntryState.LOADED
+        assert "initial_energy_setup" not in entry.data
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        manager.async_update.assert_awaited_once()
+        sources = manager.async_update.await_args.args[0]["energy_sources"]
+        assert sorted(s["type"] for s in sources) == ["grid", "solar", "solar"]
+        assert await hass.config_entries.async_unload(entry.entry_id)
