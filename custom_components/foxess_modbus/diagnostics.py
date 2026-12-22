@@ -19,6 +19,7 @@ async def async_get_config_entry_diagnostics(_hass: HomeAssistant, entry: FoxCon
     runtime = getattr(entry, "runtime_data", None)
     devices: list[dict[str, Any]] = []
     counters = runtime.get("lifetime_sensors", []) if runtime else []
+    daily = runtime.get("daily_sensors", []) if runtime else []
     controllers = runtime["controllers"] if runtime and runtime.get("ready") else []
     for index, controller in enumerate(controllers):
         details = controller.inverter_details
@@ -32,6 +33,12 @@ async def async_get_config_entry_diagnostics(_hass: HomeAssistant, entry: FoxCon
                 "max_read": details.get(MAX_READ) if type(details.get(MAX_READ)) is int else None,
             }
         )
+        if index < len(daily):
+            devices[-1]["rejected_daily_zero_samples"] = {
+                sensor.entity_description.key: sensor.rejected_zero_samples
+                for sensor in daily[index]
+                if sensor.rejected_zero_samples
+            }
         if index < len(counters):
             devices[-1]["rejected_lifetime_zero_samples"] = {
                 sensor.entity_description.key: sensor.rejected_zero_samples

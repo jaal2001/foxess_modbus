@@ -73,11 +73,19 @@ Force Charge and Force Discharge require automatic polling. A reload clears the 
 
 From 1.17.3, a lifetime energy register that returns zero after a positive reading shows `unknown`. A dependent parallel total becomes unavailable until all required inputs are valid again. Check for a numeric state in automations. Converting missing readings to zero would reintroduce the drop.
 
-The filter covers solar generation, yield, battery charge and discharge, grid import, feed-in, input energy, load energy (`load_power_total`) and BMS energy throughput where these come from Modbus registers. The zero filter does not apply to daily counters, power, SoC, remaining battery energy or locally integrated PV string counters.
+The filter covers solar generation, yield, battery charge and discharge, grid import, feed-in, input energy, load energy (`load_power_total`) and BMS energy throughput where these come from Modbus registers. Daily counters use the separate calendar check below. Power, SoC, remaining battery energy and locally integrated PV string counters are unchanged.
 
 - A new counter can start at zero. Home Assistant restore data can seed the guard after restart. On first installation or without saved data the first positive reading starts protection.
 - Repeating zero for several minutes still counts as missing. Without an active local correction, the next positive value after a real reset is accepted even if lower. An exact zero after a reset stays unknown until then. Other nonzero drops are outside this filter.
 - In the integration diagnostics, `rejected_lifetime_zero_samples` counts suppressed readings per inverter and sensor since the last setup. Several polls can belong to one incident. Raw register actions remain unfiltered. Existing recorder data and statistics are unchanged.
+
+### Daily energy readings (1.17.5)
+
+Once a hardware daily counter reports a positive reading, a zero on the same Home Assistant local date produces `unknown`. A dependent parallel total becomes unavailable. A returning positive reading is checked against the previous valid baseline. This protects the eight daily energy counters for solar, yield, battery charge and discharge, grid import and export, input and load. The check runs before battery jump detection.
+
+After a date change, an unchanged positive reading from yesterday stays unknown until a different reading arrives. A zero is accepted even if the inverter resets late. A changed positive reading can start a new day if polling missed the reset. A genuine same-day reset to zero is indistinguishable from a fault. A new day with exactly the same reading can temporarily remain unknown. Keep the inverter and Home Assistant clocks aligned.
+
+The previous accepted raw value and local date use Home Assistant restore data when available. Without a dated reference the first valid reading establishes the baseline. Diagnostics list suppressed zeros under `rejected_daily_zero_samples` per inverter since setup. Avoid replacing unknown states with zero in templates. Existing statistics are unchanged.
 
 ### Battery counter jumps (1.17.4)
 

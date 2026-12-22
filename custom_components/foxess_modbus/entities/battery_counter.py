@@ -7,6 +7,8 @@ from typing import Any
 from homeassistant.components.sensor import SensorExtraStoredData
 from homeassistant.exceptions import HomeAssistantError
 
+from .daily_counter import suppress_daily_sample
+
 BATTERY_COUNTERS = frozenset(
     {"battery_charge_total", "battery_discharge_total", "battery_charge_today", "battery_discharge_today"}
 )
@@ -61,6 +63,10 @@ class BatteryCounter:
             self.raw = None
             return None
         self.raw = raw = round(raw, 6)
+        # Do not let a transient zero reset the jump baseline or enable a correction.
+        if self.daily and suppress_daily_sample(raw, day, self.reference, self.day):
+            self.raw = None
+            return None
         if self.daily and self.day != day:
             # Some inverters report yesterday's last sample briefly after midnight.
             prior = self.rejected if self.rejected is not None else self.reference

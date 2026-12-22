@@ -91,3 +91,19 @@ def test_decision_validation() -> None:
         with pytest.raises(HomeAssistantError):
             g.decision(value, 21, "a", "token")
     assert g.read(10.1, 30, "a", 10000) == 10.1
+
+
+def test_daily_zero_does_not_replace_offset_or_jump_reference() -> None:
+    guard = BatteryCounter(True)
+    assert guard.read(3.6, 0, "a", 6000) == 3.6
+    assert guard.read(0, 10, "a", 6000) is None
+    assert guard.read(3.6, 20, "a", 6000) == 3.6
+    assert guard.read(55.4, 30, "a", 6000) is None
+    assert guard.read(0, 40, "a", 6000) is None
+    with pytest.raises(HomeAssistantError):
+        guard.decision(0, 40, "a", "invalid")
+    assert guard.read(55.4, 50, "a", 6000) is None
+    guard.restore({}, guard.decision(51.8, 50, "a", "new"))
+    assert guard.read(0, 60, "a", 6000) is None
+    assert guard.read(55.5, 70, "a", 6000) == 3.7
+    assert guard.read(0, 80, "b", 6000) == 0

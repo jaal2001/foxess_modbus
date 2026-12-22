@@ -31,6 +31,9 @@ from .base_validator import BaseValidator
 from .battery_counter import BATTERY_COUNTERS
 from .battery_counter import BatteryCounter
 from .battery_counter import CounterData
+from .daily_counter import DAILY_ENERGY_KEYS
+from .daily_counter import DailyCounterData
+from .daily_counter import suppress_daily_sample
 from .entity_factory import ENTITY_DESCRIPTION_KWARGS
 from .entity_factory import EntityFactory
 from .inverter_model_spec import ModbusAddressesSpec
@@ -80,6 +83,8 @@ class ModbusSensorDescription(SensorEntityDescription, EntityFactory):  # type: 
         round_to = self.round_to if controller.inverter_details.get(ROUND_SENSOR_VALUES, False) else None
         if self.key in BATTERY_COUNTERS and addresses is not None:
             return BatteryEnergySensor(controller, self, addresses, round_to)
+        if self.key in DAILY_ENERGY_KEYS and addresses is not None:
+            return DailyEnergySensor(controller, self, addresses, round_to)
         sensor_type = LifetimeEnergySensor if self.key in LIFETIME_ENERGY_KEYS else ModbusSensor
         return sensor_type(controller, self, addresses, round_to) if addresses is not None else None
 
@@ -205,6 +210,42 @@ class ModbusSensor(ModbusEntityMixin, SensorEntity):
         return self._addresses
 
 
+class DailyEnergySensor(ModbusSensor, RestoreSensor):
+    """Preserve the accepted local date through missing values and restarts."""
+
+    _day = ""
+    _reference: float | None = None
+    rejected_zero_samples = 0
+
+    async def async_added_to_hass(self) -> None:
+        previous = await self.async_get_last_extra_data()
+        if previous is not None:
+            state = previous.as_dict()
+            value = state.get("native_value")
+            if state.get("native_unit_of_measurement") == self.native_unit_of_measurement and isinstance(
+                value, (int, float)
+            ):
+                self._day = state.get("day", "")
+                self._reference = value
+        await super().async_added_to_hass()
+
+    @property
+    def extra_restore_state_data(self) -> DailyCounterData:
+        return DailyCounterData(self._reference, self.native_unit_of_measurement, self._day)
+
+    def _calculate_native_value(self) -> int | float | None:
+        value = super()._calculate_native_value()
+        if value is None:
+            return None
+        day = dt_util.now().date().isoformat()
+        if suppress_daily_sample(value, day, self._reference, self._day):
+            if value == 0:
+                self.rejected_zero_samples += 1
+            return None
+        self._day, self._reference = day, value
+        return value
+
+
 class LifetimeEnergySensor(ModbusSensor, RestoreSensor):
     """Treat a zero following a positive lifetime reading as missing data (#1349)."""
 
@@ -289,7 +330,10 @@ class BatteryEnergySensor(LifetimeEnergySensor):
             return None
         now = dt_util.now()
         watts = self._controller.inverter_capacity
-        return g.read(raw, now.timestamp(), now.date().isoformat(), watts if isinstance(watts, int) else 0)
+        result = g.read(raw, now.timestamp(), now.date().isoformat(), watts if isinstance(watts, int) else 0)
+        if g.daily and raw == 0 and result is None:
+            self.rejected_zero_samples += 1
+        return result
 
     def _address_updated(self) -> None:
         old = self.extra_state_attributes

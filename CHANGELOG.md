@@ -1,5 +1,11 @@
 # FoxESS Modbus fork
 
+## 1.17.5
+
+- Suppress same-day zero readings after a positive value on eight daily energy counters ([upstream #1349](https://github.com/nathanmarlor/foxess_modbus/issues/1349#issuecomment-7945517148)). Preserve the battery jump baseline and confirmed deductions.
+- Use the local calendar date and restore data across restarts. Wait for a changed reading when yesterday's value lingers after midnight. Suppress partial parallel totals.
+- Report rejected daily zero samples in diagnostics. Raw registers, entity IDs and historical statistics are unchanged.
+
 ## 1.17.4
 
 - Hold implausible positive jumps on register-backed battery charge and discharge counters (today and lifetime). This covers the 51.8 kWh BMS update incident reported in [upstream #1349](https://github.com/nathanmarlor/foxess_modbus/issues/1349#issuecomment-7913689743).

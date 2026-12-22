@@ -21,6 +21,7 @@ from .entities.h3_pv_sensor import H3PVSensor
 from .entities.h3_pv_sensor import pv_diagnostics
 from .entities.modbus_battery_sensor import ModbusBatterySensor
 from .entities.modbus_sensor import BatteryEnergySensor
+from .entities.modbus_sensor import DailyEnergySensor
 from .entities.modbus_sensor import LifetimeEnergySensor
 from .entities.modbus_sensor import ModbusSensor
 from .entities.site_sensor import SiteMember
@@ -42,6 +43,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry, async_ad
     entry.runtime_data["battery_sensors"] = battery_sensors
     lifetime_sensors: list[list[LifetimeEnergySensor]] = []
     entry.runtime_data["lifetime_sensors"] = lifetime_sensors
+    daily: list[list[DailyEnergySensor | BatteryEnergySensor]] = []
+    entry.runtime_data["daily_sensors"] = daily
     guarded: list[BatteryEnergySensor] = []
     entry.runtime_data["battery_counters"] = guarded
     members = {}
@@ -57,6 +60,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry, async_ad
             if isinstance(sensor, BatteryEnergySensor):
                 sensor.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.{identifier}.{sensor.entity_description.key}")
                 guarded.append(sensor)
+        daily.append(
+            [
+                sensor
+                for sensor in direct
+                if isinstance(sensor, (DailyEnergySensor, BatteryEnergySensor))
+                and sensor.entity_description.key.endswith("_today")
+            ]
+        )
         lifetime_sensors.append(
             [
                 sensor
