@@ -29,6 +29,6 @@
     "editor.defaultFormatter": "charliermarsh.ruff"
   },
   "python.analysis.extraPaths": [
-    "./custom_components/foxess_modbus/vendor/pymodbus/pymodbus-3.6.9"
+    "./custom_components/foxess_modbus/vendor/pymodbus/pymodbus"
   ]
 }

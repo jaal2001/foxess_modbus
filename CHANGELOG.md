@@ -1,5 +1,11 @@
 # FoxESS Modbus fork
 
+## 1.18.0b1
+
+- Bundle [PyModbus 3.16.3](VENDOR.md) under the integration namespace. Leave Home Assistant's Modbus client loaded throughout setup.
+- Adapt request parameters, exceptions and TCP framing. Keep the missing unit ID workaround specific to Modbus TCP. Reject mismatched register counts and write confirmations.
+- Add local transport tests for TCP, UDP, serial RTU and RTU over TCP. Hardware validation is pending. No changes to register mappings or entity IDs.
+
 ## 1.17.6
 
 - Fix [#1368](https://github.com/nathanmarlor/foxess_modbus/issues/1368) by using the grid schema of the installed Home Assistant version. Validate the complete source list before updating it. Offer explicit conversion of recognized legacy FoxESS grid pairs.

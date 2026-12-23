@@ -44,8 +44,8 @@ from .inverter_profiles import INVERTER_PROFILES
 from .inverter_profiles import InverterModelConnectionTypeProfile
 from .remote_control_manager import RemoteControlManager
 from .vendor.pymodbus import ConnectionException
+from .vendor.pymodbus import ExcCodes
 from .vendor.pymodbus import ExceptionResponse
-from .vendor.pymodbus import ModbusExceptions
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -117,7 +117,7 @@ class InvalidRegisterRanges:
 
 
 def _is_illegal_address(ex: ModbusClientFailedError) -> bool:
-    return isinstance(ex.response, ExceptionResponse) and ex.response.exception_code == ModbusExceptions.IllegalAddress
+    return isinstance(ex.response, ExceptionResponse) and ex.response.exception_code == ExcCodes.ILLEGAL_ADDRESS
 
 
 @contextmanager
@@ -755,7 +755,7 @@ class ModbusController(EntityController, UnloadController):
         # Annoyingly pymodbus logs the important stuff to its logger, and doesn't add that info to the exceptions it
         # throws
         spy_handler = _SpyHandler()
-        pymodbus_logger = logging.getLogger("pymodbus")
+        pymodbus_logger = logging.getLogger(f"{__package__}.vendor.pymodbus")
 
         try:
             pymodbus_logger.addHandler(spy_handler)

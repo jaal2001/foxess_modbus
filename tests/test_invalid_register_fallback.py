@@ -24,8 +24,8 @@ from custom_components.foxess_modbus.const import INVERTER_MODEL
 from custom_components.foxess_modbus.const import UNIQUE_ID_PREFIX
 from custom_components.foxess_modbus.inverter_profiles import inverter_connection_type_profile_from_config
 from custom_components.foxess_modbus.modbus_controller import ModbusController
+from custom_components.foxess_modbus.vendor.pymodbus import ExcCodes
 from custom_components.foxess_modbus.vendor.pymodbus import ExceptionResponse
-from custom_components.foxess_modbus.vendor.pymodbus import ModbusExceptions
 
 POLL_RATE = 10
 
@@ -62,7 +62,7 @@ class _Inverter:
         self.reads.append((start, count))
         if any(address in self.invalid for address in range(start, start + count)):
             raise ModbusClientFailedError(
-                "Error reading registers", MagicMock(), ExceptionResponse(3, ModbusExceptions.IllegalAddress)
+                "Error reading registers", MagicMock(), ExceptionResponse(3, ExcCodes.ILLEGAL_ADDRESS)
             )
         return [self.registers.get(address, 0) for address in range(start, start + count)]
 

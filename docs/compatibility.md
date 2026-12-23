@@ -1,4 +1,12 @@
-# Compatibility matrix through 1.17.6
+# Compatibility matrix through 1.18.0b1
+
+## 1.18.0b1 transport beta
+
+PyModbus 3.16.3 runs alongside the Home Assistant 2026.12.3 Modbus dependency (3.13.1). Local TCP, UDP, RTU over TCP and serial pseudo-terminal tests cover FC03, FC04, FC06, FC16 and illegal addresses. TCP tests include fragmented replies with and without the unit ID. No physical inverter was used for these tests.
+
+For a manual upgrade, back up and replace the entire component directory. Restart Home Assistant and check both inverters for fresh readings and communication errors. Restore the previous directory and restart to roll back.
+
+## Stable releases
 
 Field results describe one parallel installation running the 1.17.2 betas. The 1.17.6 dashboard changes do not change the inverter register map or write logic. Simulation covers software behavior only.
 

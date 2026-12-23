@@ -20,10 +20,10 @@ from ..const import SERIAL
 from ..const import TCP
 from ..const import UDP
 from ..inverter_adapters import InverterAdapter
-from ..vendor.pymodbus import ModbusResponse
-from ..vendor.pymodbus import ModbusRtuFramer
+from ..vendor.pymodbus import FramerType
+from ..vendor.pymodbus import ModbusIOException
+from ..vendor.pymodbus import ModbusPDU
 from ..vendor.pymodbus import ModbusSerialClient
-from ..vendor.pymodbus import ModbusSocketFramer
 from ..vendor.pymodbus import ModbusUdpClient
 from ..vendor.pymodbus import ReadHoldingRegistersResponse
 from ..vendor.pymodbus import ReadInputRegistersResponse
@@ -39,19 +39,19 @@ T = TypeVar("T")
 _CLIENTS: dict[str, dict[str, Any]] = {
     SERIAL: {
         "client": ModbusSerialClient,
-        "framer": ModbusRtuFramer,
+        "framer": FramerType.RTU,
     },
     TCP: {
         "client": CustomModbusTcpClient,
-        "framer": ModbusSocketFramer,
+        "framer": FramerType.SOCKET,
     },
     UDP: {
         "client": ModbusUdpClient,
-        "framer": ModbusSocketFramer,
+        "framer": FramerType.SOCKET,
     },
     RTU_OVER_TCP: {
         "client": CustomModbusTcpClient,
-        "framer": ModbusRtuFramer,
+        "framer": FramerType.RTU,
     },
 }
 
@@ -78,11 +78,10 @@ class ModbusClient:
         config = {
             **config,
             "framer": client["framer"],
-            "delay_on_connect": 1 if adapter.connection_type == ConnectionType.LAN else None,
             "retries": _NUM_RETRIES,
-            # See https://github.com/nathanmarlor/foxess_modbus/discussions/792
-            "retry_on_empty": True,
         }
+        if protocol in (TCP, RTU_OVER_TCP):
+            config["delay_on_connect"] = 1 if adapter.connection_type == ConnectionType.LAN else None
 
         # If our custom PosixPollSerial hack is supported, use that. This uses poll rather than select, which means we
         # don't break when there are more than 1024 fds. See #457.
@@ -117,16 +116,16 @@ class ModbusClient:
             response = await self._async_pymodbus_call(
                 self._client.read_holding_registers,
                 start_address,
-                num_registers,
-                slave,
+                count=num_registers,
+                device_id=slave,
             )
             expected_response_type = ReadHoldingRegistersResponse
         elif register_type == RegisterType.INPUT:
             response = await self._async_pymodbus_call(
                 self._client.read_input_registers,
                 start_address,
-                num_registers,
-                slave,
+                count=num_registers,
+                device_id=slave,
             )
             expected_response_type = ReadInputRegistersResponse
         else:
@@ -158,6 +157,8 @@ class ModbusClient:
                 response,
             )
 
+        if len(response.registers) != num_registers:
+            raise ModbusClientFailedError("Unexpected register count", self, response)
         return cast(list[int], response.registers)
 
     async def write_registers(self, register_address: int, register_values: list[int], slave: int) -> None:
@@ -169,7 +170,7 @@ class ModbusClient:
                 self._client.write_registers,
                 register_address,
                 register_values,
-                slave,
+                device_id=slave,
             )
             expected_response_type = WriteMultipleRegistersResponse
         else:
@@ -177,7 +178,7 @@ class ModbusClient:
                 self._client.write_register,
                 register_address,
                 int(register_values[0]),
-                slave,
+                device_id=slave,
             )
             expected_response_type = WriteSingleRegisterResponse
 
@@ -202,7 +203,16 @@ class ModbusClient:
                 response,
             )
 
-    async def _async_pymodbus_call(self, call: Callable[..., T], *args: Any, auto_connect: bool = True) -> T:
+        if response.address != register_address or (
+            response.count != len(register_values)
+            if len(register_values) > 1
+            else response.registers != register_values
+        ):
+            raise ModbusClientFailedError("Unexpected write confirmation", self, response)
+
+    async def _async_pymodbus_call(
+        self, call: Callable[..., T], *args: Any, auto_connect: bool = True, **kwargs: Any
+    ) -> T:
         """Convert async to sync pymodbus call."""
 
         def _call() -> T:
@@ -212,7 +222,10 @@ class ModbusClient:
             if auto_connect and not self._client.connected:
                 self._client.connect()
             # If the connection failed, this call will throw an appropriate error
-            return call(*args)
+            try:
+                return call(*args, **kwargs)
+            except ModbusIOException as ex:
+                raise ModbusClientFailedError("Modbus request failed", self, ex) from ex
 
         async with self._lock:
             if self._closed and auto_connect:
@@ -233,7 +246,7 @@ class ModbusClient:
 class ModbusClientFailedError(Exception):
     """Raised when the ModbusClient fails to read/write"""
 
-    def __init__(self, message: str, client: ModbusClient, response: ModbusResponse | Exception) -> None:
+    def __init__(self, message: str, client: ModbusClient, response: ModbusPDU | Exception) -> None:
         super().__init__(f"{message} from {client}: {response}")
         self.message = message
         self.client = client

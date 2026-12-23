@@ -1,1 +1,4 @@
 * text=auto eol=lf
+# Preserve upstream wheel bytes, including spaces in these two data files.
+custom_components/foxess_modbus/vendor/pymodbus/pymodbus-3.16.3.dist-info/METADATA whitespace=-blank-at-eol
+custom_components/foxess_modbus/vendor/pymodbus/pymodbus/server/simulator/setup.json whitespace=-blank-at-eol

@@ -9,6 +9,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import selector
 
 from ..client.modbus_client import ModbusClient
+from ..client.modbus_client import ModbusClientFailedError
 from ..common.exceptions import AutoconnectFailedError
 from ..common.exceptions import UnsupportedInverterError
 from ..common.types import ConnectionType
@@ -308,7 +309,11 @@ class AdapterFlowSegment:
                     error_placeholders={"error_details": details},
                 ) from ex
 
-            if isinstance(ex.__cause__, ModbusIOException):
+            cause = ex.__cause__
+            if isinstance(cause, ModbusClientFailedError):
+                cause = cause.__cause__
+            if isinstance(cause, ModbusIOException):
+                details = type(cause).__name__
                 # This is for things like invalid frames. The exception message here can be useful
                 raise ValidationFailedError(
                     {

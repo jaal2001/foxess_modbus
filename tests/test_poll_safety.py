@@ -15,11 +15,11 @@ from custom_components.foxess_modbus.common.types import RegisterType
 from custom_components.foxess_modbus.inverter_profiles import inverter_connection_type_profile_from_config
 from custom_components.foxess_modbus.modbus_controller import ModbusController
 from custom_components.foxess_modbus.vendor.pymodbus import ConnectionException
-from custom_components.foxess_modbus.vendor.pymodbus import ModbusSocketFramer
+from custom_components.foxess_modbus.vendor.pymodbus import FramerType
 
 
 def _tcp() -> tcp.CustomModbusTcpClient:
-    client = tcp.CustomModbusTcpClient(delay_on_connect=None, host="192.0.2.1", framer=ModbusSocketFramer, timeout=3)
+    client = tcp.CustomModbusTcpClient(delay_on_connect=None, host="192.0.2.1", framer=FramerType.SOCKET, timeout=3)
     client.socket = MagicMock()
     return client
 

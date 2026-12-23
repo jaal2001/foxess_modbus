@@ -7,7 +7,7 @@ from typing import Any
 from typing import cast
 
 from ..vendor.pymodbus import ConnectionException
-from ..vendor.pymodbus import ModbusSocketFramer
+from ..vendor.pymodbus import FramerSocket
 from ..vendor.pymodbus import ModbusTcpClient
 from .frame_repair import MissingUnitIdRepairer
 
@@ -23,9 +23,8 @@ class CustomModbusTcpClient(ModbusTcpClient):
         # FoxESS H3 Manager >= 1.93 (Master 2.23) drops the unit-id byte of most responses, see
         # frame_repair.py. The repair only applies to MBAP frames: this class also serves
         # RTU-over-TCP (RTU framer), where byte 6 is payload and must never be touched.
-        self._repairer = MissingUnitIdRepairer() if isinstance(self.framer, ModbusSocketFramer) else None
-        # pymodbus asks recv() for the frame in two pieces (8-byte header + rest), so we keep
-        # our own receive buffer and repair the frame as soon as its header is known.
+        self._repairer = MissingUnitIdRepairer() if isinstance(self.framer, FramerSocket) else None
+        # Keep surplus bytes for callers requesting a fixed size.
         self._rx_buffer = b""
 
     @property
@@ -33,7 +32,7 @@ class CustomModbusTcpClient(ModbusTcpClient):
         """True when responses go through the missing-unit-id repair (Modbus TCP only)."""
         return self._repairer is not None
 
-    def send(self, request: Any) -> Any:
+    def send(self, request: Any, addr: tuple[Any, ...] | None = None) -> Any:
         # Called with the framed packet for every (re)transmission: whatever was left unread
         # belongs to an older frame, and the answer to this packet must be inspected again.
         if self._repairer is not None:
@@ -42,7 +41,7 @@ class CustomModbusTcpClient(ModbusTcpClient):
                 self._repairer.expect_packet(bytes(request))
             else:
                 self._repairer.expect_packet(b"")
-        return super().send(request)
+        return super().send(request, addr=addr)
 
     def recv(self, size: int | None) -> Any:
         """Read `size` bytes, transparently re-inserting a missing unit id (Modbus TCP only)."""
@@ -53,7 +52,7 @@ class CustomModbusTcpClient(ModbusTcpClient):
             self._rx_buffer += self._recv_raw(need)
             # pymodbus needs a validated header before it decides how many bytes remain.
             extra = self._repairer.echo_bytes_needed(self._rx_buffer)
-            if extra:
+            if size is not None and extra:
                 self._rx_buffer += self._recv_raw(extra)
             self._rx_buffer = self._repairer.repair(self._rx_buffer)
         if size is None:
@@ -65,7 +64,7 @@ class CustomModbusTcpClient(ModbusTcpClient):
     def connect(self) -> bool:
         was_connected = self.socket is not None
         if not was_connected:
-            _LOGGER.debug("Connecting to %s", self.params)
+            _LOGGER.debug("Connecting to %s", self.comm_params)
         is_connected = cast(bool, super().connect())
         # pymodbus doesn't disable Nagle's algorithm. This slows down reads quite substantially as the
         # TCP stack waits to see if we're going to send anything else. Disable it ourselves.
@@ -80,7 +79,6 @@ class CustomModbusTcpClient(ModbusTcpClient):
     # https://github.com/nathanmarlor/foxess_modbus/issues/275
     def _recv_raw(self, size: int | None) -> Any:
         """Read data from the underlying descriptor."""
-        super(ModbusTcpClient, self).recv(size)
         if not self.socket:
             raise ConnectionException(str(self))
 
@@ -121,7 +119,17 @@ class CustomModbusTcpClient(ModbusTcpClient):
                 return self._handle_abrupt_socket_close(size, data, time.monotonic() - started)
             data.append(recv_data)
             data_length += len(recv_data)
-            if size is not None:
+            if size is None:
+                # RTU framing belongs to pymodbus. For TCP, collect the declared
+                # frame before repair, even if the header or echo was split.
+                if self._repairer is None:
+                    break
+                if data_length >= 6:
+                    length = int.from_bytes(b"".join(data)[4:6], "big")
+                    if not 2 <= length <= 254 or data_length >= 6 + length:
+                        break
+                    recv_size = 6 + length - data_length
+            else:
                 recv_size = size - data_length
 
         return b"".join(data)
