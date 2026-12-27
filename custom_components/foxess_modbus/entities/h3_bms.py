@@ -98,17 +98,17 @@ class BatteryProbe(ModbusControllerEntity):
     def add_sensors(self, add: AddEntitiesCallback) -> None:
         descriptions = [
             SensorEntityDescription(key="bms_firmware", name="BMS Firmware", entity_category=_DIAGNOSTIC),
-            SensorEntityDescription(key="bms_type", name="BMS Type", entity_category=_DIAGNOSTIC),
+            SensorEntityDescription(key="bms_type", name="BMS Type Code", entity_category=_DIAGNOSTIC),
             SensorEntityDescription(
                 key="bms_design_energy",
-                name="BMS Design Energy",
+                name="Battery Design Energy",
                 native_unit_of_measurement="kWh",
                 device_class=SensorDeviceClass.ENERGY,
                 entity_category=_DIAGNOSTIC,
             ),
             SensorEntityDescription(
                 key="bms_full_charge_capacity",
-                name="BMS Full Charge Capacity",
+                name="BMS Estimated Full Charge Capacity",
                 native_unit_of_measurement="Ah",
                 entity_category=_DIAGNOSTIC,
             ),
@@ -117,7 +117,7 @@ class BatteryProbe(ModbusControllerEntity):
             descriptions.append(
                 SensorEntityDescription(
                     key="battery_stored_energy",
-                    name="Estimated Battery Stored Energy",
+                    name="Estimated Stored Energy Before Reserve",
                     native_unit_of_measurement="kWh",
                     device_class=SensorDeviceClass.ENERGY,
                     suggested_display_precision=3,
@@ -179,7 +179,7 @@ class ForceChargeSensor(_BatteryEntity, BinarySensorEntity):
     def __init__(self, probe: BatteryProbe) -> None:
         super().__init__(probe)
         self.entity_description = BinarySensorEntityDescription(
-            key="bms_force_charge", name="BMS Force Charge Request", entity_category=_DIAGNOSTIC
+            key="bms_force_charge", name="BMS Force Charge Request Flag", entity_category=_DIAGNOSTIC
         )
         self.entity_id = self._get_entity_id(Platform.BINARY_SENSOR)
 

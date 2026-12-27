@@ -143,13 +143,33 @@ In **Configure → Configure existing inverter → Advanced settings**, enable *
 
 With the current H3 profile, the first poll checks Manager register 30018. Only 1.97 selects signed 32-bit readings at 39225–39226 for total load and 39219–39224 for R/S/T. Allow a second poll for the new readings. The existing phase IDs are preserved. Other versions keep the old phase mapping. Disable the option to revert. The new load power sensor measures kW. The existing load energy counter remains in kWh. Verify against an independent meter before relying on these readings.
 
+### H3 Classic inverter state
+
+Inverter State reads the same holding register (31041) as Inverter State Code. Both are available with or without a battery. The numeric sensor retains its ID and moves to Diagnostics. For a prefix of `inverter`, use `sensor.inverter_inverter_state` for the label and `sensor.inverter_state_code` for the code.
+
+| Code | Inverter State |
+| ---- | -------------- |
+| 0    | Waiting        |
+| 1    | Self Check     |
+| 2    | On Grid        |
+| 3    | EPS            |
+| 4, 5 | Fault          |
+| 8    | Idle           |
+
+Unmapped codes give an unknown label. Check the raw code to distinguish the two fault codes. On Grid describes the grid connection and can occur during charging or discharging. Register 31041 does not identify a protective charge.
+
 ### H3 Classic battery diagnostics
 
-On Manager 1.97, allow at least two successful polls for discovery. A connected battery adds BMS Firmware, BMS Type (raw code), BMS Design Energy (kWh), BMS Full Charge Capacity (Ah) and BMS Force Charge Request. The request flag alone cannot tell you whether the battery is charging or where the power comes from. A batteryless peer gets no new entities.
+On Manager 1.97, allow at least two successful polls for discovery. Only inverters with a detected battery get these extra BMS diagnostics.
+
+- BMS Firmware and BMS Type Code identify the pack firmware and its numeric type.
+- Battery Design Energy (37635, kWh) is the nominal energy used for the initial setup suggestion.
+- BMS Estimated Full Charge Capacity (37633, Ah) is the BMS estimate for a full pack. It can change during discharge. A short-term drop alone does not measure degradation. Use the separate SoH reading for battery health.
+- BMS Force Charge Request Flag (37636) reports the BMS request bit. It cannot identify the source of charging power. Charging can occur while this flag is off.
 
 Parallel setup suggests the detected design energy. Saved capacities, including zero, take precedence. Existing battery and site sensors keep their formulas and history.
 
-Estimated Battery Stored Energy is experimental. For the observed ECS2900-2 (type 85, BMS 2.022, design 8.64 kWh), it treats register 37632 as full energy and multiplies it by SoC. At 6% and 8.35 kWh this gives 0.501 kWh before any reserve. Compare at higher SoC before relying on it. If 37632 tracks SoC itself, the estimate will be too low. Other combinations omit this estimate.
+Estimated Stored Energy Before Reserve is experimental. For the observed ECS2900-2 (type 85, BMS 2.022, design 8.64 kWh), it treats register 37632 as full energy and multiplies it by SoC. At 6% and 8.35 kWh this gives 0.501 kWh before any reserve. Compare at higher SoC before relying on it. If 37632 tracks SoC itself, the estimate will be too low. Other combinations omit this estimate.
 
 ### H3 Classic limit controls
 

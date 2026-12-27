@@ -1,4 +1,4 @@
-"""Decodes the fault registers"""
+"""Decode inverter operating states"""
 
 from dataclasses import dataclass
 from typing import Any
@@ -18,6 +18,17 @@ from .entity_factory import EntityFactory
 from .inverter_model_spec import ModbusAddressesSpec
 from .inverter_model_spec import ModbusAddressSpec
 from .modbus_entity_mixin import ModbusEntityMixin
+
+# FoxESS AIO-H3 Modbus protocol, 31041. Both fault codes share one label.
+H3_INVERTER_STATES = {
+    0: "Waiting",
+    1: "Self Check",
+    2: "On Grid",
+    3: "EPS",
+    4: "Fault",
+    5: "Fault",
+    8: "Idle",
+}
 
 H1_INVERTER_STATES = [
     "Waiting",
@@ -123,6 +134,18 @@ class ModbusInverterStateSensor(ModbusEntityMixin, SensorEntity):
     @property
     def addresses(self) -> list[int]:
         return [self._address]
+
+
+def h3_inverter_state(controller: EntityController) -> ModbusInverterStateSensor:
+    """Decode the existing H3 Classic status word without interpreting charging reasons."""
+    description = ModbusInverterStateSensorDescription(
+        key="inverter_state",
+        name="Inverter State",
+        address=[ModbusAddressSpec(holding=31041, models=Inv.H3_PRE180 | Inv.H3_180)],
+        states=list(dict.fromkeys(H3_INVERTER_STATES.values())),
+        state_map=H3_INVERTER_STATES,
+    )
+    return ModbusInverterStateSensor(controller, description, 31041)
 
 
 @dataclass(kw_only=True, **ENTITY_DESCRIPTION_KWARGS)

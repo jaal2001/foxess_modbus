@@ -1,5 +1,10 @@
 # FoxESS Modbus fork
 
+## 1.18.0b4
+
+- Add readable Inverter State on H3 Classic. Keep the existing numeric state code in Diagnostics and reuse the same register.
+- Clarify BMS labels and document full charge capacity, the request flag and the stored energy estimate. Existing entity IDs, calculations and write paths stay unchanged.
+
 ## 1.18.0b3
 
 - Detect connected H3 Classic batteries on Manager 1.97. Add BMS diagnostics and a provisional stored energy estimate for the observed ECS2900-2 configuration.

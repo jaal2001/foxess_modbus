@@ -1,4 +1,10 @@
-# Compatibility matrix through 1.18.0b3
+# Compatibility matrix through 1.18.0b4
+
+## 1.18.0b4 inverter state
+
+H3 Classic only, both sides of the 1.80 profile boundary. Holding register 31041 follows the [FoxESS AIO-H3 protocol, page 8](https://api.library.loxone.com/downloader/file/1066/AIO-H3%C2%A0Hybrid%C2%A0Inverter%C2%A0modbus%C2%A0Protocol_20220710.pdf#page=8). Codes 0, 2 and 8 were observed on H3 Classic hardware before this release. Other documented codes were tested with simulated reads. Codes 6 and 7 remain unmapped. H3 Smart and Pro keep their existing status bitfields.
+
+On the observed ECS2900-2, register 37633 varied from 46.2 to 44.6 Ah during discharge. Register 37636 was clear during part of a low-SoC charge. Neither reading establishes a charging reason.
 
 ## 1.18.0b3 battery discovery
 

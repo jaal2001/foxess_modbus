@@ -1,9 +1,11 @@
 """Sensor platform for foxess_modbus."""
 
 import logging
+from dataclasses import replace
 from functools import partial
 
 from homeassistant.components.sensor import SensorEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -21,6 +23,7 @@ from .entities.h3_load_sensor import ManagerProbe
 from .entities.h3_pv_sensor import H3PVSensor
 from .entities.h3_pv_sensor import pv_diagnostics
 from .entities.modbus_battery_sensor import ModbusBatterySensor
+from .entities.modbus_inverter_state_sensor import h3_inverter_state
 from .entities.modbus_sensor import BatteryEnergySensor
 from .entities.modbus_sensor import DailyEnergySensor
 from .entities.modbus_sensor import LifetimeEnergySensor
@@ -59,6 +62,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry, async_ad
         # other sensors (like the integration sensors), otherwise HA crashes when trying to create the IntegrationSensor
         # because it can't find the sensor it depends on. See https://github.com/nathanmarlor/foxess_modbus/issues/886
         direct = create_entities(SensorEntity, controller, filter_depends_on_other_entites=False)
+        # AC3 and other models share the H3 register profile. Keep their entities unchanged.
+        if controller.inverter_details[INVERTER_BASE] == InverterModel.H3:
+            direct.append(h3_inverter_state(controller))
+            for item in direct:
+                if isinstance(item, ModbusSensor) and item.entity_description.key == "state_code":
+                    item.entity_description = replace(
+                        item.entity_description, entity_category=EntityCategory.DIAGNOSTIC
+                    )
         for sensor in direct:
             if isinstance(sensor, BatteryEnergySensor):
                 sensor.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.{identifier}.{sensor.entity_description.key}")
