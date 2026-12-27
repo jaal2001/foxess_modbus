@@ -80,7 +80,7 @@ Upgrading leaves the dashboard alone. Open **FoxESS - Modbus → Configure → E
 
 For example, with PV1 on both inverters, a battery on the master only and an existing utility meter, select the two PV1 energy counters and only the master battery. The existing grid and its tariffs stay in place.
 
-During initial setup, the optional checkbox adds all enabled strings once, after registration. Select batteries and at most one meter explicitly. Leave the checkbox off to choose individual inputs later. Daily counters and parallel preview sensors are never added.
+During initial setup, the optional checkbox adds all enabled strings once, after registration. Select batteries and at most one meter explicitly. Leave the checkbox off to choose individual inputs later. Daily counters and parallel system sensors are never added.
 
 **Repairing [#1368](https://github.com/nathanmarlor/foxess_modbus/issues/1368).** If Energy settings fail with a missing `stat_energy_from` key, open the integration's Energy Dashboard option. On modern Core versions a recognized old FoxESS grid configuration offers a separate conversion. Confirm to preserve the existing meter pairs and import/export prices in the current format. Reopen the option afterwards to add sources. Conversion requires matching enabled FoxESS import/export pairs. Unknown fields, unmatched meters and nonzero daily cost adjustments are left alone. Check old duplicate sources manually. No history is rewritten.
 
@@ -139,7 +139,7 @@ Upgrading from Beta 9 preserves existing entity settings. The previous automatic
 
 ### H3 household power
 
-In **Configure → Configure existing inverter → Advanced settings**, enable **Inverter connected to the shared meter** only on the inverter physically connected to the meter. See [parallel power and energy sensors](docs/site-preview.md). Leave this off on the slave, even if it reports the same total. This option is off by default and limited to one inverter per entry.
+In **Configure → Configure existing inverter → Advanced settings**, enable **Inverter connected to the shared meter** only on the inverter physically connected to the meter. See [parallel power and energy sensors](docs/parallel-system.md). Leave this off on the slave, even if it reports the same total. This option is off by default and limited to one inverter per entry.
 
 With the current H3 profile, the first poll checks Manager register 30018. Only 1.97 selects signed 32-bit readings at 39225–39226 for total load and 39219–39224 for R/S/T. Allow a second poll for the new readings. The existing phase IDs are preserved. Other versions keep the old phase mapping. Disable the option to revert. The new load power sensor measures kW. The existing load energy counter remains in kWh. Verify against an independent meter before relying on these readings.
 

@@ -1,4 +1,4 @@
-# Compatibility matrix through 1.18.0b4
+# Compatibility matrix through 1.18.0b5
 
 ## 1.18.0b4 inverter state
 
@@ -64,9 +64,9 @@ Tests ran in Self Use. The secondary retained its observed values during both ma
 
 For a read-only check, compare the diagnostics with `foxess_modbus.read_registers` using `type: holding` on each device. Read five words starting at 46501 and two at 46616. Record each device separately. After a change allow at least one full polling interval and more than five seconds for cached writes to expire. Do not change grid settings to reproduce these observations.
 
-## Measurements and preview limits
+## Measurement coverage
 
-- PV1 under low light measured 161 W and 106 W, with 267 W reported for the pair. Full production and counter rollover remain unverified. See [parallel sensors](site-preview.md).
+- PV1 under low light measured 161 W and 106 W, with 267 W reported for the pair. Full production and counter rollover remain unverified. See [parallel sensors](parallel-system.md).
 - Household power uses the metered master once. Signed phase values may briefly differ from a reconstructed balance during load changes. No independent per-phase reference was available.
 - With only the master battery configured, 8% of 8.64 kWh gave 0.6912 kWh. Multi-battery weighting is covered by software tests.
 - Time groups and low-import windows are diagnostic only. The limits do not select a work mode or enable a schedule.

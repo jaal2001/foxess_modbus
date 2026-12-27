@@ -1,5 +1,10 @@
 # FoxESS Modbus fork
 
+## 1.18.0b5
+
+- Let Home Assistant combine device and entity names once across all inverter platforms.
+- Use consistent parallel sensor names and remove the preview wording from the configuration dialog and power labels. Existing entity IDs and custom names remain in place. See [upgrade notes](docs/migration.md#upgrading-to-1180b5).
+
 ## 1.18.0b4
 
 - Add readable Inverter State on H3 Classic. Keep the existing numeric state code in Diagnostics and reuse the same register.
@@ -53,7 +58,7 @@ Changes since 1.17.1. See the [hardware matrix](docs/compatibility.md) and [upgr
 
 - H3 Classic uses per-string PV readings from Manager 1.93 on the current profile. Manager 1.97 adds opt-in signed household readings on the metered unit and read-only limit and schedule diagnostics.
 - The metered Classic master supports optional Import Power Limit and Peak Shaving Threshold SoC controls with hardware readback. **Export Power Limit and Export Peak Limit remain experimental** and now carry that label in the UI. All four start disabled. Upgrades preserve existing choices.
-- The [parallel preview](docs/site-preview.md) combines power, weighted battery SoC and daily and lifetime energy for two inverters sharing a meter. Household load is counted once. Existing Energy dashboard sources remain unchanged.
+- The [parallel system](docs/parallel-system.md) combines power, weighted battery SoC and daily and lifetime energy for two inverters sharing a meter. Household load is counted once. Existing Energy dashboard sources remain unchanged.
 - Improve TCP framing, multi-register polling, invalid address recovery and PV unit conversion. Respect disabled devices and manual polling. Require a fresh forced-mode request after a communication failure.
 - Restrict user-initiated raw register actions to administrators. Validate input, reduce exposed connection details and publish ZIP checksums.
 - Migrate legacy device identifiers in place, add entry diagnostics and simplify battery sensor selection. Back up Home Assistant before upgrading.

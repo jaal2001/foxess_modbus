@@ -93,7 +93,7 @@
           "select_inverter": "Configure an existing inverter",
           "add_inverter": "Add another inverter",
           "remove_inverter": "Remove an inverter",
-          "parallel_site": "Parallel system (preview)",
+          "parallel_site": "Parallel System",
           "battery_setup": "Set up battery sensors",
           "energy_dashboard": "Energy Dashboard"
         }
@@ -199,8 +199,8 @@
         }
       },
       "parallel_site": {
-        "title": "Parallel system (preview)",
-        "description": "Enable only for a parallel pair with a shared meter. Master {master} and second inverter {peer}. Check the detected design capacity before saving. Existing settings take precedence. Enter 0 for an inverter without a battery. PV and AC totals are provisional.",
+        "title": "Parallel System",
+        "description": "Enable only for a parallel pair with a shared meter. Master {master} and second inverter {peer}. Check the detected design capacity before saving. Existing settings take precedence. Enter 0 for an inverter without a battery.",
         "data": {
           "enabled": "Enable site sensors",
           "master_kwh": "Master battery capacity (kWh)",

@@ -93,6 +93,9 @@ class ModbusEntityMixin(
     This provides properties which are common to all FoxESS entities.
     """
 
+    # Home Assistant combines the device and entity names, including user overrides.
+    _attr_has_entity_name = True
+
     @cached_property
     def unique_id(self) -> str:
         """Return a unique ID."""
@@ -118,10 +121,7 @@ class ModbusEntityMixin(
 
     @property
     def name(self) -> str | None:
-        """Return the name of the sensor."""
-        friendly_name = self._controller.inverter_details[FRIENDLY_NAME]
-        if friendly_name:
-            return f"{self.entity_description.name} ({friendly_name})"
+        """Return only the label relative to the inverter."""
         return cast(str | None, self.entity_description.name)
 
     @property

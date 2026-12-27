@@ -1,4 +1,4 @@
-"""Read-only preview for explicitly configured parallel inverter systems. Observe only existing sensor subscriptions."""
+"""Read-only parallel system totals from existing sensor subscriptions."""
 
 import asyncio
 import re
@@ -74,30 +74,30 @@ def energy(key: str, name: str) -> SensorEntityDescription:
 
 
 SITE_METRICS = (
-    (power("pv_power", "Solar power (preview)"), ()),
-    (energy("solar_energy_today", "Solar energy today"), ("solar_energy_today",)),
-    (energy("solar_energy_total", "Solar energy total"), ("solar_energy_total",)),
-    (energy("total_yield_today", "Total yield today"), ("total_yield_today",)),
-    (energy("total_yield_total", "Total yield total"), ("total_yield_total",)),
-    (energy("battery_charge_today", "Battery charge today"), ("battery_charge_today",)),
-    (energy("battery_charge_total", "Battery charge total"), ("battery_charge_total",)),
-    (energy("battery_discharge_today", "Battery discharge today"), ("battery_discharge_today",)),
-    (energy("battery_discharge_total", "Battery discharge total"), ("battery_discharge_total",)),
-    (power("inverter_power", "Inverter AC power (preview)"), ("inv_power_R", "inv_power_S", "inv_power_T")),
-    (power("battery_charge", "Battery charging power"), ("battery_charge",)),
-    (power("battery_discharge", "Battery discharging power"), ("battery_discharge",)),
+    (power("pv_power", "Solar Power"), ()),
+    (energy("solar_energy_today", "Solar Energy Today"), ("solar_energy_today",)),
+    (energy("solar_energy_total", "Solar Energy Total"), ("solar_energy_total",)),
+    (energy("total_yield_today", "Total Yield Today"), ("total_yield_today",)),
+    (energy("total_yield_total", "Total Yield Total"), ("total_yield_total",)),
+    (energy("battery_charge_today", "Battery Charge Today"), ("battery_charge_today",)),
+    (energy("battery_charge_total", "Battery Charge Total"), ("battery_charge_total",)),
+    (energy("battery_discharge_today", "Battery Discharge Today"), ("battery_discharge_today",)),
+    (energy("battery_discharge_total", "Battery Discharge Total"), ("battery_discharge_total",)),
+    (power("inverter_power", "Inverter AC Power"), ("inv_power_R", "inv_power_S", "inv_power_T")),
+    (power("battery_charge", "Battery Charging Power"), ("battery_charge",)),
+    (power("battery_discharge", "Battery Discharging Power"), ("battery_discharge",)),
     (
         SensorEntityDescription(
             key="battery_soc",
-            name="Battery state of charge",
+            name="Battery State of Charge",
             device_class=SensorDeviceClass.BATTERY,
             native_unit_of_measurement="%",
             suggested_display_precision=1,
         ),
         ("battery_soc",),
     ),
-    (energy("battery_energy", "Estimated stored energy"), ("battery_soc",)),
-    (energy("battery_capacity", "Configured battery capacity"), ()),
+    (energy("battery_energy", "Estimated Stored Energy"), ("battery_soc",)),
+    (energy("battery_capacity", "Configured Battery Capacity"), ()),
 )
 
 

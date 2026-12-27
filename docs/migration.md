@@ -2,11 +2,17 @@
 
 For a new installation, use the [README](../README.md). Existing installations use the same domain and directory as upstream. Never delete the configuration entry to switch repositories.
 
+## Upgrading to 1.18.0b5
+
+Home Assistant combines the device name and the entity label once. Existing user names, entity IDs and unique IDs stay in place. Automations that compare the displayed name as text may need updating. Prefer entity IDs for these comparisons.
+
+Existing parallel power IDs keep the `_preview` suffix if they already have it. With default names, new installations use `sensor.foxess_parallel_system_solar_power` and `sensor.foxess_parallel_system_inverter_ac_power`. Keep your existing IDs to preserve dashboard references and history.
+
 ## Upgrading to 1.17.2
 
 Keep the existing entry and take a full backup. Upgrades from 1.17.1 can migrate legacy device identifiers. A folder backup alone cannot reverse registry changes. Stop forced operation before updating. Check automations that use raw register actions or rely on forced operation resuming after communication failures.
 
-From Beta 15, both H3 Classic export controls gain an experimental label. Existing IDs and choices are retained. If previously enabled, review any automations and disable these controls unless deliberately testing them. Read-only diagnostics remain available separately. Check the [compatibility matrix](compatibility.md) for field evidence and the [parallel preview](site-preview.md) before choosing dashboard sources.
+From Beta 15, both H3 Classic export controls gain an experimental label. Existing IDs and choices are retained. If previously enabled, review any automations and disable these controls unless deliberately testing them. Read-only diagnostics remain available separately. Check the [compatibility matrix](compatibility.md) for field evidence and the [parallel system](parallel-system.md) before choosing dashboard sources.
 
 ## What has been tested
 
