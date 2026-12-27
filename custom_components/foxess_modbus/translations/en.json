@@ -200,7 +200,7 @@
       },
       "parallel_site": {
         "title": "Parallel system (preview)",
-        "description": "Enable only for a parallel pair with a shared meter. Master {master} and second inverter {peer}. Enter 0 for an inverter without a battery. PV and AC totals are provisional.",
+        "description": "Enable only for a parallel pair with a shared meter. Master {master} and second inverter {peer}. Check the detected design capacity before saving. Existing settings take precedence. Enter 0 for an inverter without a battery. PV and AC totals are provisional.",
         "data": {
           "enabled": "Enable site sensors",
           "master_kwh": "Master battery capacity (kWh)",

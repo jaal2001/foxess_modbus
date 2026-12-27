@@ -143,6 +143,14 @@ In **Configure → Configure existing inverter → Advanced settings**, enable *
 
 With the current H3 profile, the first poll checks Manager register 30018. Only 1.97 selects signed 32-bit readings at 39225–39226 for total load and 39219–39224 for R/S/T. Allow a second poll for the new readings. The existing phase IDs are preserved. Other versions keep the old phase mapping. Disable the option to revert. The new load power sensor measures kW. The existing load energy counter remains in kWh. Verify against an independent meter before relying on these readings.
 
+### H3 Classic battery diagnostics
+
+On Manager 1.97, allow at least two successful polls for discovery. A connected battery adds BMS Firmware, BMS Type (raw code), BMS Design Energy (kWh), BMS Full Charge Capacity (Ah) and BMS Force Charge Request. The request flag alone cannot tell you whether the battery is charging or where the power comes from. A batteryless peer gets no new entities.
+
+Parallel setup suggests the detected design energy. Saved capacities, including zero, take precedence. Existing battery and site sensors keep their formulas and history.
+
+Estimated Battery Stored Energy is experimental. For the observed ECS2900-2 (type 85, BMS 2.022, design 8.64 kWh), it treats register 37632 as full energy and multiplies it by SoC. At 6% and 8.35 kWh this gives 0.501 kWh before any reserve. Compare at higher SoC before relying on it. If 37632 tracks SoC itself, the estimate will be too low. Other combinations omit this estimate.
+
 ### H3 Classic limit controls
 
 On the current H3 Classic profile with the meter option enabled, four optional configuration entities start disabled. In a configured parallel pair only the designated metered master gets controls. Enable individual **Set** entities as needed. They require Manager 1.97 and a valid reading. Enabling them sends no settings. Each explicit change targets one inverter. Verify the result on its display and record the original setting before editing.

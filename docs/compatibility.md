@@ -1,4 +1,12 @@
-# Compatibility matrix through 1.18.0b2
+# Compatibility matrix through 1.18.0b3
+
+## 1.18.0b3 battery discovery
+
+H3 Classic Manager 1.97 only. Replayed H3-10.0-E with one ECS2900-2 and H3-8.0-E without a battery. Hardware validation of this build is pending. No new controls.
+
+- Gate extended polling on 31042. Require 37002 = 1 and valid firmware, type and design capacity for discovery.
+- Observed 37003 = 534 (2.022), 37004 = 85, 37635 = 864 (8.64 kWh), 37633 = 462 (46.2 Ah). Register 37636 is interpreted as a request flag. Its charging transitions still need confirmation.
+- The provisional estimate uses 37632 × 31038 / 10000 kWh only for the observed firmware, type and design. The original 31123 reading remains available. See [upstream observations](https://github.com/nathanmarlor/foxess_modbus/issues/887#issuecomment-3184845076).
 
 ## 1.18.0b2 limit verification
 

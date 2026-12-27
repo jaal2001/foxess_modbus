@@ -22,6 +22,8 @@ from slugify import slugify
 from .client.modbus_client import ModbusClient
 from .common.types import FoxConfigEntry
 from .common.types import HassDataEntry
+from .common.types import Inv
+from .common.types import InverterModel
 from .const import ADAPTER_ID
 from .const import ADAPTER_WAS_MIGRATED
 from .const import CONFIG_SAVE_TIME
@@ -29,6 +31,7 @@ from .const import DOMAIN
 from .const import ENTITY_ID_PREFIX
 from .const import FRIENDLY_NAME
 from .const import HOST
+from .const import INVERTER_BASE
 from .const import INVERTER_CONN
 from .const import INVERTERS
 from .const import MAX_READ
@@ -45,6 +48,7 @@ from .const import UNIQUE_ID_PREFIX
 from .energy_dashboard import REQUEST
 from .energy_dashboard import UNIFIED
 from .energy_dashboard import apply_sources
+from .entities.h3_bms import BatteryProbe
 from .identity import migrate_devices
 from .inverter_adapters import ADAPTERS
 from .inverter_profiles import inverter_connection_type_profile_from_config
@@ -133,6 +137,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry) -> bool:
 
     entry.runtime_data = HassDataEntry(
         controllers=controllers,
+        h3_bms={
+            key: BatteryProbe(controller)
+            for key, controller in zip(entry_data[INVERTERS], controllers, strict=True)
+            if controller.inverter_details[INVERTER_BASE] == InverterModel.H3
+            and inverter_connection_type_profile_from_config(controller.inverter_details).get_inv(controller)
+            == Inv.H3_180
+        },
         modbus_clients=list(clients.values()),
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

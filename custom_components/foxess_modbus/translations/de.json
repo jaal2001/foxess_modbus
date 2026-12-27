@@ -200,7 +200,7 @@
       },
       "parallel_site": {
         "title": "Parallelanlage (Vorschau)",
-        "description": "Nur bei Parallelbetrieb mit gemeinsamem Zähler aktivieren. Master {master} und zweiter Wechselrichter {peer}. Bei Geräten ohne Batterie 0 eintragen. PV- und AC-Summen sind vorläufig.",
+        "description": "Nur bei Parallelbetrieb mit gemeinsamem Zähler aktivieren. Master {master} und zweiter Wechselrichter {peer}. Erkannte Nennkapazität vor dem Speichern prüfen. Gespeicherte Werte haben Vorrang. Bei Geräten ohne Batterie 0 eintragen. PV- und AC-Summen sind vorläufig.",
         "data": {
           "enabled": "Gesamtentitäten aktivieren",
           "master_kwh": "Batteriekapazität am Master (kWh)",

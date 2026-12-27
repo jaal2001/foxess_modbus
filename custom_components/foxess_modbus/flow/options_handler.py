@@ -201,6 +201,12 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
                 options.pop(PARALLEL_SITE, None)
             return self.async_create_entry(title=CONFIG_ENTRY_TITLE, data=options)
         devices = self._configured_inverters()
+        runtime = getattr(self._config, "runtime_data", None) or {}
+        detected = {
+            key: probe.design_kwh
+            for key, probe in runtime.get("h3_bms", {}).items()
+            if probe.online and probe.design_kwh is not None
+        }
         capacity = vol.All(vol.Coerce(float), vol.Range(min=0, max=1000))
         return self.async_show_form(
             step_id=PARALLEL_SITE,
@@ -209,8 +215,8 @@ class OptionsHandler(FlowHandlerMixin, config_entries.OptionsFlow):
                     vol.Required(
                         "enabled", default=current.get("master") == master and set(capacities) == set(pair)
                     ): bool,
-                    vol.Required("master_kwh", default=capacities.get(master, 0)): capacity,
-                    vol.Required("peer_kwh", default=capacities.get(peer, 0)): capacity,
+                    vol.Required("master_kwh", default=capacities.get(master, detected.get(master, 0))): capacity,
+                    vol.Required("peer_kwh", default=capacities.get(peer, detected.get(peer, 0))): capacity,
                 }
             ),
             description_placeholders={

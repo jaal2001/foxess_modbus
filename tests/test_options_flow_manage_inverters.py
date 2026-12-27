@@ -1166,11 +1166,17 @@ async def test_parallel_site_opt_in(hass: HomeAssistant, fake_clients: FakeModbu
     await hass.async_block_till_done()
     before = _entity_snapshot(hass, ENTRY_ID)
     for enabled in (True, False):
+        # Discovery suggests a capacity only before the user saves a value.
+        entry.runtime_data["h3_bms"] = {
+            SECOND_INVERTER_ID: MagicMock(online=True, design_kwh=8.64 if enabled else 9.0),
+            EXISTING_INVERTER_ID: MagicMock(online=not enabled, design_kwh=8.64),
+        }
         flow = await hass.config_entries.options.async_init(ENTRY_ID)
         assert "parallel_site" in flow["menu_options"]
         configure = hass.config_entries.options.async_configure
         form = await configure(flow["flow_id"], {"next_step_id": "parallel_site"})
         assert form["step_id"] == "parallel_site"
+        assert form["data_schema"]({}) == {"enabled": not enabled, "master_kwh": 8.64, "peer_kwh": 0}
         result = await configure(flow["flow_id"], {"enabled": enabled, "master_kwh": 8.64, "peer_kwh": 0})
         assert result["type"] is FlowResultType.CREATE_ENTRY
         await hass.async_block_till_done()

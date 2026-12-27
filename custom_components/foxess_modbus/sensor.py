@@ -1,6 +1,7 @@
 """Sensor platform for foxess_modbus."""
 
 import logging
+from functools import partial
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import HomeAssistant
@@ -105,5 +106,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry, async_ad
             and item.unique_id
             and item.entity_description.key.endswith(("_total", "_power"))
         }
+    for probe in entry.runtime_data.get("h3_bms", {}).values():
+        probe.when_ready(partial(probe.add_sensors, async_add_devices))
     if members:
         async_add_devices(site_sensors(entry.entry_id, site, members))

@@ -1,6 +1,7 @@
 """Sensor platform for foxess_modbus."""
 
 import logging
+from functools import partial
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.core import HomeAssistant
@@ -23,3 +24,5 @@ async def async_setup_entry(
 
     for controller in controllers:
         async_add_devices(create_entities(BinarySensorEntity, controller))
+    for probe in entry.runtime_data.get("h3_bms", {}).values():
+        probe.when_ready(partial(probe.add_binary_sensor, async_add_devices))
