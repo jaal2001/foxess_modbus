@@ -120,3 +120,78 @@ async def test_public_errors_do_not_include_adapter(hass: HomeAssistant) -> None
             assert endpoint not in str(error.value)
     finally:
         controller.unload()
+
+
+@pytest.mark.parametrize(
+    ("words", "observed"), [([41], [41]), ([0, 151], [0, 151]), ([0, 151], [0, 150]), ([41], [40])]
+)
+async def test_limit_readback(hass: HomeAssistant, words: list[int], observed: list[int]) -> None:
+    client = MagicMock()
+    controller = _controller(hass, client, "test")
+    start = 46503 if len(words) == 1 else 46501
+    listener = MagicMock(addresses=list(range(start, start + len(words))))
+    controller.register_modbus_entity(listener)
+    client.read_registers.side_effect = None
+    client.read_registers.return_value = observed
+    try:
+        with patch("custom_components.foxess_modbus.modbus_controller.asyncio") as clock:
+            clock.sleep = AsyncMock()
+            action = controller.write_verified_limit(start, words, "Limit", "%" if start == 46503 else "W")
+            if words == observed:
+                await action
+            else:
+                with pytest.raises(HomeAssistantError, match=f"Requested {words[-1]} .*read {observed[-1]}"):
+                    await action
+            clock.sleep.assert_awaited_once_with(15)
+        client.write_registers.assert_awaited_once_with(start, words, 247, single_attempt=True)
+        client.read_registers.assert_awaited_once_with(
+            start, len(words), RegisterType.HOLDING, 247, single_attempt=True
+        )
+        assert controller.read(start + len(words) - 1, signed=False) == observed[-1]
+        assert controller.limit_verification_failures == int(words != observed)
+        listener.update_callback.assert_called_once_with(set(listener.addresses))
+    finally:
+        controller.unload()
+
+
+async def test_failed_limit_read_does_not_repeat_write(hass: HomeAssistant) -> None:
+    client = MagicMock()
+    controller = _controller(hass, client, "test")
+    client.read_registers.side_effect = TimeoutError
+    try:
+        with patch("custom_components.foxess_modbus.modbus_controller.asyncio") as clock:
+            clock.sleep = AsyncMock()
+            with pytest.raises(HomeAssistantError, match="readback failed"):
+                await controller.write_verified_limit(46501, [0, 151], "Limit", "W")
+            assert controller.limit_verification_failures == 1
+            client.write_registers.assert_awaited_once()
+            client.read_registers.assert_awaited_once()
+    finally:
+        controller.unload()
+
+
+async def test_limit_read_survives_overlapping_poll(hass: HomeAssistant) -> None:
+    client = MagicMock()
+    controller = _controller(hass, client, "test")
+    listener = MagicMock(addresses=[46503])
+    controller.register_modbus_entity(listener)
+    client.read_registers.side_effect = None
+    client.read_registers.return_value = [41]
+
+    async def poll() -> list[tuple[int, list[int]]]:
+        await controller.write_verified_limit(46503, [41], "SoC", "%")
+        return [(46503, [40])]
+
+    try:
+        with (
+            patch("custom_components.foxess_modbus.modbus_controller.asyncio") as clock,
+            patch.object(controller, "_read_all_registers", side_effect=poll),
+        ):
+            clock.sleep = AsyncMock()
+            await controller._refresh(dt_util.utcnow(), manual=True)  # noqa: SLF001
+            assert controller.read(46503, signed=False) == 41
+        with patch.object(controller, "_read_all_registers", return_value=[(46503, [42])]):
+            await controller._refresh(dt_util.utcnow(), manual=True)  # noqa: SLF001
+            assert controller.read(46503, signed=False) == 42
+    finally:
+        controller.unload()

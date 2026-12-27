@@ -1,4 +1,10 @@
-# Compatibility matrix through 1.18.0b1
+# Compatibility matrix through 1.18.0b2
+
+## 1.18.0b2 limit verification
+
+On 1.18.0b1, the H3-10.0-E master acknowledged an FC16 change from 150 to 151 W but held 150 W at both the 2 and 15 second checks. Other runs retained 151 W after a restore request. Manual restoration to 150 W was confirmed. The cause remains open. FC06 changed the threshold from 40 to 41% and back. The H3-8.0-E secondary retained its settings.
+
+Beta 2 detects failed readback on the four master controls. Hardware validation of this change is pending. The 15 second delay is measured from acknowledgement. Existing export checks still read the companion limit before writing.
 
 ## 1.18.0b1 transport beta
 

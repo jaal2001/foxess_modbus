@@ -162,6 +162,8 @@ class ModbusController(EntityController, UnloadController):
         self._poll_rate = poll_rate
         self._max_read = max_read
         self._refresh_lock = threading.Lock()
+        self._verified_during_refresh: set[int] = set()
+        self.limit_verification_failures = 0
         self._num_failed_poll_attempts = 0
         # To start, we're neither connected nor disconnected
         self._connection_state = ConnectionState.INITIAL
@@ -303,6 +305,48 @@ class ModbusController(EntityController, UnloadController):
             raise HomeAssistantError("Inverter disabled or unloaded")
         return await self._client.read_registers(start_address, num_registers, register_type, self._slave)
 
+    async def write_verified_limit(self, start: int, words: list[int], label: str, unit: str) -> None:
+        """Write once, then publish the actual holding registers after one delayed read."""
+        if self._skip_disabled():
+            raise HomeAssistantError("Inverter disabled or unloaded")
+        try:
+            await self._client.write_registers(start, words, self._slave, single_attempt=True)
+        except Exception as ex:
+            raise HomeAssistantError(f"{label} write failed ({type(ex).__name__}). Check the inverter.") from ex
+
+        # No client or refresh lock is held during the settling time.
+        await asyncio.sleep(15)
+        if self._skip_disabled():
+            raise HomeAssistantError(f"{label} verification cancelled because the inverter was disabled or unloaded")
+        try:
+            actual = await self._client.read_registers(
+                start, len(words), RegisterType.HOLDING, self._slave, single_attempt=True
+            )
+            if len(actual) != len(words):
+                raise ValueError("Unexpected register count")
+        except Exception as ex:
+            self.limit_verification_failures += 1
+            raise HomeAssistantError(f"{label} readback failed after 15 seconds ({type(ex).__name__})") from ex
+        if self._skip_disabled():
+            raise HomeAssistantError(f"{label} verification interrupted by unload or disable")
+
+        changed = set()
+        for address, word in enumerate(actual, start):
+            if (register := self._data.get(address)) is not None:
+                register.read_value = word
+                register.written_at = register.written_value = None
+                changed.add(address)
+        # An in-flight poll may already have sampled these registers before verification.
+        if self._refresh_lock.locked():
+            self._verified_during_refresh.update(changed)
+        self._notify_update(changed)
+        if actual != words:
+            self.limit_verification_failures += 1
+            observed = actual[0] if len(actual) == 1 else (actual[0] << 16) | actual[1]
+            raise HomeAssistantError(
+                f"{label} verification failed after 15 seconds. Requested {words[-1]} {unit}, read {observed} {unit}."
+            )
+
     async def write_register(self, address: int, value: int) -> None:
         await self.write_registers(address, [value])
 
@@ -374,6 +418,7 @@ class ModbusController(EntityController, UnloadController):
 
             exception: Exception | None = None
             try:
+                self._verified_during_refresh.clear()
                 read_values = await self._read_all_registers()
                 if self._skip_disabled():
                     return
@@ -387,7 +432,7 @@ class ModbusController(EntityController, UnloadController):
                         address = start_address + i
                         # We might be reading a register we don't care about (for efficiency). Discard it if so
                         register_value = self._data.get(address)
-                        if register_value is not None:
+                        if register_value is not None and address not in self._verified_during_refresh:
                             register_value.read_value = value
                             changed_addresses.add(address)
 

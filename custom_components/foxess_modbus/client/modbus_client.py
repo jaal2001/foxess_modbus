@@ -109,6 +109,8 @@ class ModbusClient:
         num_registers: int,
         register_type: RegisterType,
         slave: int,
+        *,
+        single_attempt: bool = False,
     ) -> list[int]:
         """Read registers"""
         expected_response_type: Type[Any]
@@ -118,6 +120,7 @@ class ModbusClient:
                 start_address,
                 count=num_registers,
                 device_id=slave,
+                single_attempt=single_attempt,
             )
             expected_response_type = ReadHoldingRegistersResponse
         elif register_type == RegisterType.INPUT:
@@ -126,6 +129,7 @@ class ModbusClient:
                 start_address,
                 count=num_registers,
                 device_id=slave,
+                single_attempt=single_attempt,
             )
             expected_response_type = ReadInputRegistersResponse
         else:
@@ -161,7 +165,9 @@ class ModbusClient:
             raise ModbusClientFailedError("Unexpected register count", self, response)
         return cast(list[int], response.registers)
 
-    async def write_registers(self, register_address: int, register_values: list[int], slave: int) -> None:
+    async def write_registers(
+        self, register_address: int, register_values: list[int], slave: int, *, single_attempt: bool = False
+    ) -> None:
         """Write registers"""
         expected_response_type: Type[Any]
         if len(register_values) > 1:
@@ -171,6 +177,7 @@ class ModbusClient:
                 register_address,
                 register_values,
                 device_id=slave,
+                single_attempt=single_attempt,
             )
             expected_response_type = WriteMultipleRegistersResponse
         else:
@@ -179,6 +186,7 @@ class ModbusClient:
                 register_address,
                 int(register_values[0]),
                 device_id=slave,
+                single_attempt=single_attempt,
             )
             expected_response_type = WriteSingleRegisterResponse
 
@@ -210,8 +218,15 @@ class ModbusClient:
         ):
             raise ModbusClientFailedError("Unexpected write confirmation", self, response)
 
+    def _trace_limit(self, sending: bool, packet: bytes) -> bytes:
+        """Log only outgoing limit writes, after framing and before transport."""
+        offset = 7 if self._protocol in (TCP, UDP) else 1
+        if sending and len(packet) > offset and packet[offset] in (6, 16) and _LOGGER.isEnabledFor(logging.DEBUG):
+            _LOGGER.debug("H3 limit FC%02d TX %s", packet[offset], packet.hex(" "))
+        return packet
+
     async def _async_pymodbus_call(
-        self, call: Callable[..., T], *args: Any, auto_connect: bool = True, **kwargs: Any
+        self, call: Callable[..., T], *args: Any, auto_connect: bool = True, single_attempt: bool = False, **kwargs: Any
     ) -> T:
         """Convert async to sync pymodbus call."""
 
@@ -223,7 +238,17 @@ class ModbusClient:
                 self._client.connect()
             # If the connection failed, this call will throw an appropriate error
             try:
-                return call(*args, **kwargs)
+                if not single_attempt:
+                    return call(*args, **kwargs)
+                # The client lock serializes access to this sync transaction manager.
+                transaction = self._client.transaction
+                retries, trace = transaction.retries, transaction.trace_packet
+                try:
+                    transaction.retries = 0
+                    transaction.trace_packet = self._trace_limit
+                    return call(*args, **kwargs)
+                finally:
+                    transaction.retries, transaction.trace_packet = retries, trace
             except ModbusIOException as ex:
                 raise ModbusClientFailedError("Modbus request failed", self, ex) from ex
 

@@ -33,6 +33,9 @@ async def async_get_config_entry_diagnostics(_hass: HomeAssistant, entry: FoxCon
                 "max_read": details.get(MAX_READ) if type(details.get(MAX_READ)) is int else None,
             }
         )
+        failures = getattr(controller, "limit_verification_failures", None)
+        if type(failures) is int:
+            devices[-1]["limit_verification_failures"] = failures
         if index < len(daily):
             devices[-1]["rejected_daily_zero_samples"] = {
                 sensor.entity_description.key: sensor.rejected_zero_samples

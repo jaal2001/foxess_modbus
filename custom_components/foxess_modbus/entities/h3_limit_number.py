@@ -95,10 +95,11 @@ class H3LimitNumber(ModbusNumber):
                 if peak > export:
                     raise HomeAssistantError("Export peak limit cannot exceed export power limit")
                 self._check_ready()
-            try:
-                await super().async_set_native_value(value)
-            finally:
-                self.async_write_ha_state()
+            # All supported limits fit in the low word. FC16 sends the high word first.
+            words = [int(value)] if len(self._target) == 1 else [0, int(value)]
+            await self._device.write_verified_limit(
+                start, words, str(self.entity_description.name), "%" if len(words) == 1 else "W"
+            )
 
     def _check_ready(self) -> None:
         if not self._device.inverter_details.get(H3_METER) or not self._selected() or not self.available:

@@ -20,6 +20,7 @@ def device() -> MagicMock:
         "entity_id_prefix": "test",
     }
     controller.read.return_value = 407
+    controller.write_verified_limit = AsyncMock()
     controller.write_register = AsyncMock()
     controller.write_registers = AsyncMock()
     controller.read_registers = AsyncMock(return_value=[0, 1000])
@@ -47,12 +48,9 @@ async def test_limit_write(index: int, value: int, start: int) -> None:
     controller.read.side_effect = lambda addr, **_kwargs: 407 if addr == 30018 else 40
     with patch.object(H3LimitNumber, "async_write_ha_state"):
         await control.async_set_native_value(value)
-    if index == 2:
-        controller.write_register.assert_awaited_once_with(start, value)
-        controller.write_registers.assert_not_called()
-    else:
-        controller.write_registers.assert_awaited_once_with(start, [0, value])
-        controller.write_register.assert_not_called()
+    controller.write_verified_limit.assert_awaited_once_with(
+        start, [value] if index == 2 else [0, value], control.entity_description.name, "%" if index == 2 else "W"
+    )
     if index in (0, 3):
         controller.read_registers.assert_awaited_once_with(46504 if index == 0 else 46616, 2, RegisterType.HOLDING)
 
@@ -68,6 +66,7 @@ async def test_no_invalid_write(index: int, value: float) -> None:
         await control.async_set_native_value(value)
     controller.write_register.assert_not_called()
     controller.write_registers.assert_not_called()
+    controller.write_verified_limit.assert_not_called()
 
 
 async def test_manager_change() -> None:
@@ -85,6 +84,7 @@ async def test_manager_change() -> None:
     with pytest.raises(HomeAssistantError):
         await control.async_set_native_value(1000)
     controller.write_registers.assert_not_called()
+    controller.write_verified_limit.assert_not_called()
     controller.inverter_details["h3_meter"] = False
     assert not limit_controls(controller)
 

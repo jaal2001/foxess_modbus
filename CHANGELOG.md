@@ -1,5 +1,11 @@
 # FoxESS Modbus fork
 
+## 1.18.0b2
+
+- Verify the four H3 Classic limit controls with one direct read 15 seconds after a successful write acknowledgement. Polling continues during the wait. The action reports a mismatch or failed readback to Home Assistant.
+- Display the actual readback and guard against older polling results. Disable automatic transport retries for these writes and verification reads.
+- Count verification failures per inverter and log framed limit writes at debug level. Both export controls remain experimental.
+
 ## 1.18.0b1
 
 - Bundle [PyModbus 3.16.3](VENDOR.md) under the integration namespace. Leave Home Assistant's Modbus client loaded throughout setup.

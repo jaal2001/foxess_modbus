@@ -158,6 +158,10 @@ On the current H3 Classic profile with the meter option enabled, four optional c
 
 Inputs must be whole numbers. The accepted range does not establish a permitted grid limit. Export Peak Limit must stay within Export Power Limit. The integration checks the companion register before either export write. A stored import setting alone does not confirm a grid charging cap. See the [field results and limitations](docs/compatibility.md#h3-classic-limit-registers).
 
+In 1.18.0b2 each of these four number actions waits 15 seconds after acknowledgement, then reads the target once. Allow time for the action to finish. Limit changes on the same controller run sequentially while normal polling continues. A mismatch raises a Home Assistant error and updates the entities from the readback. A failed read leaves the result unconfirmed. Neither operation retries automatically. A timeout does not prove that the setting stayed unchanged. Check the actual setting before issuing another command.
+
+Diagnostics include a per-inverter `limit_verification_failures` count of mismatches and failed readbacks since setup. Enable debug logging for `custom_components.foxess_modbus.client.modbus_client` to see outgoing FC06 and FC16 limit frames. They include device addresses and settings. Raw register services and other number entities retain their existing behavior.
+
 ### H3 Classic read-only limits and schedules
 
 On Manager 1.97, enable individual diagnostics under **Entities** as needed. Export Power Limit and Import Power Limit show the stored settings in W. Export Peak Limit is a separate peak shaving setting. Peak Shaving Threshold SoC, Charge In Low Import, two Low Import Windows, Time Mode and two Time Groups are also available. A stored limit or a configured window does not establish that it is active. Check Time Mode separately from the individual group flags. All ten diagnostics start disabled on each current-profile H3 Classic. On unverified firmware they stay unavailable and do not subscribe to the new settings registers.

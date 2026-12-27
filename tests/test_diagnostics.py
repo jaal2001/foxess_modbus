@@ -31,3 +31,12 @@ async def test_diagnostics_allowlist(hass: HomeAssistant) -> None:
     assert result["inverters"] == [
         {"family": "unknown", "meter": False, "disabled": False, "poll_interval_seconds": 10, "max_read": None}
     ]
+
+
+async def test_verification_counter(hass: HomeAssistant) -> None:
+    controller = MagicMock(inverter_details={}, device_disabled=False, limit_verification_failures=2)
+    entry = MagicMock(
+        version=7, pref_disable_polling=False, runtime_data={"controllers": [controller], "ready": True}, options={}
+    )
+    result = await async_get_config_entry_diagnostics(hass, entry)
+    assert result["inverters"][0]["limit_verification_failures"] == 2

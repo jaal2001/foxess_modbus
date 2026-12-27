@@ -122,3 +122,28 @@ async def test_local_transport(hass: HomeAssistant, protocol: str, short: bool) 
         finally:
             await client.close()
             await task
+
+
+async def test_limit_timeout_sends_one_frame_and_restores_retries(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    client = ModbusClient(hass, TCP, MagicMock(connection_type=ConnectionType.AUX), {"host": "127.0.0.1", "port": 502})
+    sync = client._client  # noqa: SLF001
+    sync.socket = MagicMock()
+    transaction = sync.transaction
+    saved = transaction.retries, transaction.trace_packet
+    sync.recv = MagicMock(return_value=b"")
+    try:
+        with caplog.at_level("DEBUG", logger="custom_components.foxess_modbus.client.modbus_client"):
+            with pytest.raises(ModbusClientFailedError):
+                await client.write_registers(46501, [0, 151], 247, single_attempt=True)
+            sync.socket.send.assert_called_once()
+            assert "f7 10 b5 a5 00 02 04 00 00 00 97" in caplog.text
+            assert (transaction.retries, transaction.trace_packet) == saved
+            sync.socket.send.reset_mock()
+            with pytest.raises(ModbusClientFailedError):
+                await client.read_registers(46501, 2, RegisterType.HOLDING, 247, single_attempt=True)
+            sync.socket.send.assert_called_once()
+            assert (transaction.retries, transaction.trace_packet) == saved
+    finally:
+        await client.close()
