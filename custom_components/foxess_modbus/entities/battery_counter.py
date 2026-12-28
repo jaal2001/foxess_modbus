@@ -1,4 +1,4 @@
-"""Local protection for register-backed battery energy counters."""
+"""Local protection for hardware lifetime and daily battery energy counters."""
 
 from dataclasses import dataclass
 from math import isfinite
@@ -75,6 +75,12 @@ class BatteryCounter:
             self.offset = 0
             self.reference = self.reference_time = self.blocked_at = None
         self.day = day
+        if self.reference is not None and not self.daily and raw < self.reference:
+            # A permanent reset cannot be distinguished from a bad sample automatically.
+            if self.blocked_at is None:
+                self.blocked_at = now
+                self.rejected = raw
+            return None
         if self.reference is not None and self.reference_time is not None:
             # Keep the original deadline during an incident. Waiting must never validate a persistent jump.
             elapsed = max(0.0, (self.blocked_at if self.blocked_at is not None else now) - self.reference_time)
@@ -93,7 +99,7 @@ class BatteryCounter:
 
     def decision(self, offset: float, now: float, day: str, revision: str) -> dict[str, Any]:
         if self.raw is None or (self.daily and day != self.day):
-            raise HomeAssistantError("Wait for a current battery counter reading")
+            raise HomeAssistantError("Wait for a current energy counter reading")
         if self.blocked_at is None and not self.offset:
             raise HomeAssistantError("No blocked jump or active correction for this counter")
         if not isfinite(offset) or not 0 <= offset <= self.raw:

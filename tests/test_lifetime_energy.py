@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from homeassistant.components.sensor import RestoreSensor
 from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorExtraStoredData
 
 from custom_components.foxess_modbus.common.types import Inv
 from custom_components.foxess_modbus.common.types import RegisterType
@@ -67,7 +68,15 @@ def test_lifetime_zero_burst_and_reset(key: str) -> None:
         update(10)
         assert sensor.native_value == original
         update(1)
-        assert sensor.native_value == pytest.approx(float(original) / 10)
+        assert sensor.native_value is None
+        assert sensor.extra_state_attributes["counter_status"] == "blocked"
+        update(10)
+        assert sensor.native_value == original
+        # A spike followed by a plausible sample must not replace the baseline.
+        update(60000)
+        assert sensor.native_value is None
+        update(11)
+        assert sensor.native_value == pytest.approx(float(original) * 1.1)
 
 
 @pytest.mark.parametrize(
@@ -146,9 +155,7 @@ async def test_restore_during_bad_read_and_diagnostics() -> None:
     assert original.native_value is None
     restored = counter(controller, "solar_energy_total")
     assert isinstance(restored, LifetimeEnergySensor)
-    with patch.object(
-        restored, "async_get_last_sensor_data", AsyncMock(return_value=original.extra_restore_state_data)
-    ):
+    with patch.object(restored, "async_get_last_extra_data", AsyncMock(return_value=original.extra_restore_state_data)):
         await restored.async_added_to_hass()
     assert restored.native_value is None
     restored.update_callback(set(restored.addresses))
@@ -167,3 +174,46 @@ def test_only_hardware_lifetime_energy_uses_guard() -> None:
         if isinstance(d, ModbusSensorDescription) and d.entity_type == SensorEntity and d.key.endswith("_total")
     }
     assert keys == LIFETIME_ENERGY_KEYS
+
+
+async def test_beta6_reference_and_confirmed_replacement() -> None:
+    controller = device()
+    sensor = counter(controller, "solar_energy_total")
+    assert isinstance(sensor, LifetimeEnergySensor)
+    previous = SensorExtraStoredData(100.0, "kWh")
+    store = MagicMock(async_save=AsyncMock(), async_load=AsyncMock(return_value=None))
+    sensor.store = store
+    with patch.object(sensor, "async_get_last_extra_data", AsyncMock(return_value=previous)):
+        await sensor.async_added_to_hass()
+    with patch.object(sensor, "schedule_update_ha_state"):
+        controller.read.return_value = 5
+        sensor.update_callback(set(sensor.addresses))
+        assert sensor.native_value is None
+        assert sensor.extra_state_attributes["reference_kwh"] == 100
+        await sensor.async_correct(0)
+        assert sensor.native_value == 0.5
+        assert sensor.extra_state_attributes == {}
+        store.async_save.assert_awaited_once()
+        controller.write_registers.assert_not_called()
+
+
+async def test_solar_block_survives_reload() -> None:
+    controller = device()
+    sensor = counter(controller, "solar_energy_total")
+    assert isinstance(sensor, LifetimeEnergySensor)
+    with patch.object(ModbusSensor, "schedule_update_ha_state"):
+        for raw in (1000, 1518):
+            controller.read.return_value = raw
+            sensor.update_callback(set(sensor.addresses))
+        assert sensor.native_value is None
+        restored = counter(controller, "solar_energy_total")
+        assert isinstance(restored, LifetimeEnergySensor)
+        with patch.object(
+            restored, "async_get_last_extra_data", AsyncMock(return_value=sensor.extra_restore_state_data)
+        ):
+            await restored.async_added_to_hass()
+        restored.update_callback(set(restored.addresses))
+        assert restored.native_value is None
+        controller.read.return_value = 1001
+        restored.update_callback(set(restored.addresses))
+        assert restored.native_value == 100.1

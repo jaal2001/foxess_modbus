@@ -84,14 +84,20 @@ During initial setup, the optional checkbox adds all enabled strings once, after
 
 **Repairing [#1368](https://github.com/nathanmarlor/foxess_modbus/issues/1368).** If Energy settings fail with a missing `stat_energy_from` key, open the integration's Energy Dashboard option. On modern Core versions a recognized old FoxESS grid configuration offers a separate conversion. Confirm to preserve the existing meter pairs and import/export prices in the current format. Reopen the option afterwards to add sources. Conversion requires matching enabled FoxESS import/export pairs. Unknown fields, unmatched meters and nonzero daily cost adjustments are left alone. Check old duplicate sources manually. No history is rewritten.
 
+### Battery readings and settings (1.18.0b7)
+
+A zero pack voltage, cell voltage or battery health reading shows as `unknown`. A batteryless inverter can show additional unknown values. Zero current, power and temperature remain valid. A zero SoC is rejected when the corresponding pack voltage is zero, or when pack voltage is missing and both cell voltage extremes are zero. Stored energy uses the same SoC check. An isolated false zero can pass if supporting readings are missing or plausible. These checks use cached registers only.
+
+Min SoC, Max SoC and Min SoC on Grid use 10–100% for registers 46609–46611 and H3 Classic reporting Manager 1.97. Legacy settings allow individual zeros but reject a complete zero triplet at 41009–41011. The checks apply to readings on sensors and controls. Write behavior is unchanged.
+
 ### Lifetime energy readings
 
 From 1.17.3, a lifetime energy register that returns zero after a positive reading shows `unknown`. A dependent parallel total becomes unavailable until all required inputs are valid again. Check for a numeric state in automations. Converting missing readings to zero would reintroduce the drop.
 
-The filter covers solar generation, yield, battery charge and discharge, grid import, feed-in, input energy, load energy (`load_power_total`) and BMS energy throughput where these come from Modbus registers. Daily counters use the separate calendar check below. Power, SoC, remaining battery energy and locally integrated PV string counters are unchanged.
+The filter covers solar generation, yield, battery charge and discharge, grid import, feed-in, input energy, load energy (`load_power_total`) and BMS energy throughput where these come from Modbus registers. Daily counters use the separate calendar check below. The lifetime filter excludes locally integrated PV string counters.
 
 - A new counter can start at zero. Home Assistant restore data can seed the guard after restart. On first installation or without saved data the first positive reading starts protection.
-- Repeating zero for several minutes still counts as missing. Without an active local correction, the next positive value after a real reset is accepted even if lower. An exact zero after a reset stays unknown until then. Other nonzero drops are outside this filter.
+- Repeating zero for several minutes still counts as missing. A lower positive reading requires review if it persists. After a confirmed meter reset, wait for a positive value and follow the steps below with `offset_kwh: 0` to accept the new baseline.
 - In the integration diagnostics, `rejected_lifetime_zero_samples` counts suppressed readings per inverter and sensor since the last setup. Several polls can belong to one incident. Raw register actions remain unfiltered. Existing recorder data and statistics are unchanged.
 
 ### Investigating zero readings (#1349)
@@ -112,14 +118,14 @@ After a date change, an unchanged positive reading from yesterday stays unknown 
 
 The previous accepted raw value and local date use Home Assistant restore data when available. Without a dated reference the first valid reading establishes the baseline. Diagnostics list suppressed zeros under `rejected_daily_zero_samples` per inverter since setup. Avoid replacing unknown states with zero in templates. Existing statistics are unchanged.
 
-### Battery counter jumps (1.17.4)
+### Energy counter jumps (1.18.0b7)
 
-Register-backed battery charge and discharge sensors (today and lifetime) check positive increments against elapsed time. The allowance is 1 kWh plus twice the rated inverter power (minimum rating used for this check 10 kW) multiplied by elapsed hours. This is a conservative heuristic. The first reading without a timed reference, small jumps and changes during long outages can escape detection.
+All nine hardware lifetime counters and both daily battery counters check positive increments against elapsed time. The allowance is 1 kWh plus twice the rated inverter power (minimum rating used for this check 10 kW) multiplied by elapsed hours. This is a conservative heuristic. The first reading without a timed reference (including an upgrade from an older restore format), small increases and changes during long outages can escape detection. A high grid or house load relative to inverter capacity can trigger review.
 
 A suspect reading shows `unknown` and a dependent parallel total becomes unavailable. The allowance stops growing at the first suspect sample. A return to the accepted range restores normal reporting. Home Assistant restore data preserves the last reference and pending review when available.
 
 1. Inspect `counter_status`, `raw_kwh`, `reference_kwh` and `offset_kwh` under Developer Tools → States. Check independent readings and any firmware changes. The reference is the last accepted **raw** value. The current difference can include real usage.
-2. If the discrepancy persists, an administrator can use **Resolve battery counter jump** under Developer Tools → Actions. Select the affected inverter sensor. Review each counter separately. Enter the full confirmed local deduction, including any previous offset. Entering zero accepts the current raw reading and removes the correction. Both decisions can affect future statistics.
+2. If the discrepancy persists, an administrator can use **Resolve energy counter jump** under Developer Tools → Actions. Select the affected inverter sensor. Review each counter separately. Enter the full confirmed local deduction, including any previous offset. Entering zero accepts the current raw reading and removes the correction. Both decisions can affect future statistics.
 3. Check the corrected value and the next increment. For a confirmed 51.8 kWh shift from 1455.9 to 1507.7 kWh the example below restores 1455.9 kWh. At 1507.8 kWh the sensor reports 1456.0 kWh.
 
 ```yaml
@@ -129,7 +135,7 @@ data:
   offset_kwh: 51.8
 ```
 
-The action only accepts blocked or corrected counters. Confirmed deductions are saved locally per entry, inverter and sensor. A daily deduction clears on a lower reading or zero after the Home Assistant date changes. A stale previous-day value stays unknown until then. A lifetime deduction persists across restarts. A decrease while corrected requires review, for example after a device replacement. If the device itself reverses the shift, verify its reading before setting the deduction to zero.
+The action keeps its original service ID for compatibility. It only accepts blocked or corrected counters. Confirmed deductions are saved locally per entry, inverter and sensor. A daily deduction clears on a lower reading or zero after the Home Assistant date changes. A stale previous-day value stays unknown until then. A lifetime deduction persists across restarts. A decrease while corrected requires review, for example after a device replacement. If the device itself reverses the shift, verify its reading before setting the deduction to zero.
 
 Raw Modbus reads and existing recorder statistics are unchanged. The action does not write to the inverter or repair a spike already recorded. Back up Home Assistant before changing integrations. Removing the entry or downgrading can expose the uncorrected reading.
 

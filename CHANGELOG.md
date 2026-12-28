@@ -1,5 +1,11 @@
 # FoxESS Modbus fork
 
+## 1.18.0b7
+
+- Reject invalid zero battery readings and cross-check empty SoC against cached voltages.
+- Check SoC limits on sensors and controls using the active register map and H3 firmware.
+- Guard nine hardware lifetime counters against large increases and decreases. Review persistent jumps or confirmed resets using the [existing local correction action](README.md#energy-counter-jumps-1180b7).
+
 ## 1.18.0b6
 
 - Add per-inverter diagnostics for [upstream #1349](https://github.com/nathanmarlor/foxess_modbus/issues/1349). Separate all-zero responses from lifetime counter rejections within the same poll.

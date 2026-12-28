@@ -1,4 +1,4 @@
-"""Review a battery counter jump without touching Modbus or recorder history."""
+"""Review a hardware counter jump without touching Modbus or recorder history."""
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
@@ -21,7 +21,7 @@ def register(hass: HomeAssistant) -> None:
             if sensor.entity_id == call.data["entity_id"] and sensor.hass is hass
         ]
         if len(matches) != 1:
-            raise HomeAssistantError("Select one active FoxESS battery charge or discharge counter")
+            raise HomeAssistantError("Select one active FoxESS lifetime or battery energy counter")
         await matches[0].async_correct(call.data["offset_kwh"])
 
     async_register_admin_service(

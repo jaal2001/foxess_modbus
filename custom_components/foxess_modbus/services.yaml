@@ -171,11 +171,11 @@ update_all_charge_periods:
         object:
 
 resolve_battery_counter:
-  name: Resolve battery counter jump
-  description: Set the absolute local deduction for one blocked or corrected battery energy sensor. Zero accepts the raw counter. No inverter writes.
+  name: Resolve energy counter jump
+  description: Set the absolute local deduction for one blocked or corrected lifetime or daily battery energy sensor. Zero accepts the raw counter. No inverter writes.
   fields:
     entity_id:
-      name: Battery energy sensor
+      name: Energy sensor
       required: true
       selector:
         entity:

@@ -15,7 +15,6 @@ from uuid import uuid4
 from homeassistant.components.sensor import RestoreSensor
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.components.sensor import SensorEntityDescription
-from homeassistant.components.sensor import SensorExtraStoredData
 from homeassistant.const import Platform
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import Entity
@@ -31,6 +30,8 @@ from .base_validator import BaseValidator
 from .battery_counter import BATTERY_COUNTERS
 from .battery_counter import BatteryCounter
 from .battery_counter import CounterData
+from .battery_validation import valid_limit
+from .battery_validation import valid_soc
 from .daily_counter import DAILY_ENERGY_KEYS
 from .daily_counter import DailyCounterData
 from .daily_counter import suppress_daily_sample
@@ -141,6 +142,14 @@ class ModbusSensor(ModbusEntityMixin, SensorEntity):
             value = value * entity_description.scale
         if entity_description.post_process is not None:
             value = entity_description.post_process(float(value))
+        key = entity_description.key
+        if not valid_limit(self._controller, key, self._addresses[0], value):
+            return None
+        if value == 0:
+            if key.startswith(("batvolt", "battery_soh", "bms_cell_mv_high", "bms_cell_mv_low")):
+                return None
+            if key.startswith("battery_soc") and not valid_soc(self._controller, self._addresses[0], value):
+                return None
         if not self._validate(entity_description.validate, value, original):
             return None
 
@@ -247,39 +256,9 @@ class DailyEnergySensor(ModbusSensor, RestoreSensor):
 
 
 class LifetimeEnergySensor(ModbusSensor, RestoreSensor):
-    """Treat a zero following a positive lifetime reading as missing data (#1349)."""
+    """Reject missing lifetime readings and hold implausible shifts for local review."""
 
-    _last_positive: int | float | None = None
     rejected_zero_samples: int = 0
-
-    async def async_added_to_hass(self) -> None:
-        # Seed the guard before subscribing. Never publish a restored value as a fresh sample.
-        previous = await self.async_get_last_sensor_data()
-        if previous is not None and previous.native_unit_of_measurement == self.native_unit_of_measurement:
-            value = previous.native_value
-            if isinstance(value, (int, float)) and value > 0:
-                self._last_positive = value
-        await super().async_added_to_hass()
-
-    @property
-    def extra_restore_state_data(self) -> SensorExtraStoredData:
-        # Preserve the guard even if HA shuts down during an outage.
-        return SensorExtraStoredData(self._last_positive, self.native_unit_of_measurement)
-
-    def _calculate_native_value(self) -> int | float | None:
-        value = super()._calculate_native_value()
-        if value == 0 and self._last_positive is not None:
-            self.rejected_zero_samples += 1
-            return None
-        # A reset or rollover may legitimately produce a smaller positive reading.
-        if value is not None and value > 0:
-            self._last_positive = value
-        return value
-
-
-class BatteryEnergySensor(LifetimeEnergySensor):
-    """Hold implausible raw increments until recovery or an explicit local decision."""
-
     store: Store[dict[str, Any]] | None = None
     saving = False
 
@@ -355,3 +334,7 @@ class BatteryEnergySensor(LifetimeEnergySensor):
             self.schedule_update_ha_state()
         finally:
             self.saving = False
+
+
+class BatteryEnergySensor(LifetimeEnergySensor):
+    """Battery counters also support guarded daily resets."""

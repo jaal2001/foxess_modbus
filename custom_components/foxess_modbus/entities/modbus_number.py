@@ -17,6 +17,7 @@ from ..common.entity_controller import EntityController
 from ..common.types import Inv
 from ..common.types import RegisterType
 from .base_validator import BaseValidator
+from .battery_validation import valid_limit
 from .entity_factory import ENTITY_DESCRIPTION_KWARGS
 from .entity_factory import EntityFactory
 from .inverter_model_spec import InverterModelSpec
@@ -93,6 +94,8 @@ class ModbusNumber(ModbusEntityMixin, NumberEntity):
             value = value * entity_description.scale
         if entity_description.post_process is not None:
             value = entity_description.post_process(float(value))
+        if not valid_limit(self._controller, entity_description.key, self._addresses[0], value):
+            return None
         if not self._validate(entity_description.validate, value, original):
             return None
 

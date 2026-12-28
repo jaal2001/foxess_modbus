@@ -13,6 +13,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from ..common.entity_controller import EntityController
 from ..common.entity_controller import ModbusControllerEntity
+from .battery_validation import valid_soc
 from .h3_load_sensor import _MANAGER
 from .h3_load_sensor import _MANAGER_197
 from .modbus_entity_mixin import ModbusEntityMixin
@@ -88,7 +89,13 @@ class BatteryProbe(ModbusControllerEntity):
             return None
         full = positive(self.read(37632))
         soc = self.read(31038)
-        if full is None or full > 864 or soc is None or not 0 <= soc <= 100:
+        if (
+            full is None
+            or full > 864
+            or soc is None
+            or not 0 <= soc <= 100
+            or not valid_soc(self.controller, 31038, soc)
+        ):
             return None
         return full * soc / 10000
 

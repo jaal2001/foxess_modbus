@@ -1,4 +1,11 @@
-# Compatibility matrix through 1.18.0b6
+# Compatibility matrix through 1.18.0b7
+
+## 1.18.0b7 reading safeguards
+
+- H3 Classic Manager 1.97 and unified SoC limit registers use 10–100%. Legacy settings permit individual zero limits.
+- Battery validation depends on available voltage readings for the same battery. No extra reads. Batteryless units can report unknown voltage.
+- All profiles with hardware lifetime counters use jump protection. Confirm actual resets locally once the raw counter is positive. See [counter review](../README.md#energy-counter-jumps-1180b7).
+- Tested with simulated registers and a Home Assistant upgrade from beta 6. Hardware validation pending.
 
 ## 1.18.0b6 zero diagnostics
 

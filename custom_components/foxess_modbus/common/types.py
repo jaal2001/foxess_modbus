@@ -138,7 +138,7 @@ class HassDataEntry(TypedDict):
     h3_bms: NotRequired[dict[str, "BatteryProbe"]]
     energy_sensors: NotRequired[dict[str, dict[str, str]]]
     daily_sensors: NotRequired[list[list["DailyEnergySensor | BatteryEnergySensor"]]]
-    battery_counters: NotRequired[list["BatteryEnergySensor"]]
+    battery_counters: NotRequired[list["LifetimeEnergySensor"]]
     lifetime_sensors: NotRequired[list[list["LifetimeEnergySensor"]]]
     battery_sensors: NotRequired[dict[str, set[str]]]
     controllers: list["ModbusController"]

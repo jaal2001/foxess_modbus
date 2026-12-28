@@ -49,7 +49,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry, async_ad
     entry.runtime_data["lifetime_sensors"] = lifetime_sensors
     daily: list[list[DailyEnergySensor | BatteryEnergySensor]] = []
     entry.runtime_data["daily_sensors"] = daily
-    guarded: list[BatteryEnergySensor] = []
+    guarded: list[LifetimeEnergySensor] = []
     entry.runtime_data["battery_counters"] = guarded
     energy_sensors: dict[str, dict[str, str]] = {}
     entry.runtime_data["energy_sensors"] = energy_sensors
@@ -71,7 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry, async_ad
                         item.entity_description, entity_category=EntityCategory.DIAGNOSTIC
                     )
         for sensor in direct:
-            if isinstance(sensor, BatteryEnergySensor):
+            if isinstance(sensor, LifetimeEnergySensor):
                 sensor.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.{identifier}.{sensor.entity_description.key}")
                 guarded.append(sensor)
         daily.append(
