@@ -1,4 +1,8 @@
-# Compatibility matrix through 1.18.0b5
+# Compatibility matrix through 1.18.0b6
+
+## 1.18.0b6 zero diagnostics
+
+All profiles report response ranges and lifetime guard decisions. Only H3 Classic decodes 31041 and 31042 when present. A simulated H3 pair reproduced simultaneous solar and yield rejections on the batteryless peer. Read ranges and sampled counter states matched Beta 5. Hardware correlation is pending. See [diagnostic fields](../README.md#investigating-zero-readings-1349).
 
 ## 1.18.0b4 inverter state
 

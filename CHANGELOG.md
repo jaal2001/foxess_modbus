@@ -1,5 +1,10 @@
 # FoxESS Modbus fork
 
+## 1.18.0b6
+
+- Add per-inverter diagnostics for [upstream #1349](https://github.com/nathanmarlor/foxess_modbus/issues/1349). Separate all-zero responses from lifetime counter rejections within the same poll.
+- Include timestamps and adjacent H3 Classic state and BMS observations. No additional requests, writes, entities or changes to sensor filtering.
+
 ## 1.18.0b5
 
 - Let Home Assistant combine device and entity names once across all inverter platforms.

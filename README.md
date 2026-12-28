@@ -94,6 +94,16 @@ The filter covers solar generation, yield, battery charge and discharge, grid im
 - Repeating zero for several minutes still counts as missing. Without an active local correction, the next positive value after a real reset is accepted even if lower. An exact zero after a reset stays unknown until then. Other nonzero drops are outside this filter.
 - In the integration diagnostics, `rejected_lifetime_zero_samples` counts suppressed readings per inverter and sensor since the last setup. Several polls can belong to one incident. Raw register actions remain unfiltered. Existing recorder data and statistics are unchanged.
 
+### Investigating zero readings (#1349)
+
+Download the integration diagnostics before reloading the entry or restarting Home Assistant. Each inverter has its own in-memory `zero_diagnostics` section. It observes successful controller refreshes, including manual refreshes. Failed polls and raw service reads are excluded.
+
+- `completed_polls` counts refreshes. `polls_with_zero_blocks` counts those containing at least one all-zero response of two or more words. `zero_blocks` groups these by inclusive register range. Nighttime PV or unused features can legitimately produce zeros.
+- `multiple_lifetime_rejections` counts polls where at least two lifetime counters rejected a zero. `lifetime_rejection_groups` groups exact combinations, including single counters. Look for `solar_energy_total+total_yield_total` to check coincidence on the H3. A shared poll can contain several Modbus responses.
+- Each group records a count, a BMS breakdown and the first and last occurrence. `before`, `during` and `after` describe consecutive successful polls in UTC. The first or next sample can be missing. Consecutive bad polls may appear next to each other.
+- Only H3 Classic decodes state and BMS status from the current reads. A fully zeroed status block gives `zero_block`. BMS status 0 gives `offline_or_initial`, 1 gives `connected`, 2 gives `fault`. Missing or unrecognized context gives `unknown`.
+- Counts start over at setup. Each table retains 64 distinct keys and pools further keys under `other`. Events list up to 64 ranges. No register payloads, serial numbers or network identifiers are included. Review timestamps before sharing.
+
 ### Daily energy readings (1.17.5)
 
 Once a hardware daily counter reports a positive reading, a zero on the same Home Assistant local date produces `unknown`. A dependent parallel total becomes unavailable. A returning positive reading is checked against the previous valid baseline. This protects the eight daily energy counters for solar, yield, battery charge and discharge, grid import and export, input and load. The check runs before battery jump detection.

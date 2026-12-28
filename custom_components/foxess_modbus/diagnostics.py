@@ -11,10 +11,11 @@ from .const import INVERTER_BASE
 from .const import MAX_READ
 from .const import PARALLEL_SITE
 from .const import POLL_RATE
+from .zero_diagnostics import ZeroDiagnostics
 
 
 async def async_get_config_entry_diagnostics(_hass: HomeAssistant, entry: FoxConfigEntry) -> dict[str, Any]:
-    """Build an allowlist. Exclude network details, names, errors and register data."""
+    """Build an allowlist. Exclude network details, names, errors and raw register values."""
     site = entry.options.get(PARALLEL_SITE, {})
     runtime = getattr(entry, "runtime_data", None)
     devices: list[dict[str, Any]] = []
@@ -33,6 +34,9 @@ async def async_get_config_entry_diagnostics(_hass: HomeAssistant, entry: FoxCon
                 "max_read": details.get(MAX_READ) if type(details.get(MAX_READ)) is int else None,
             }
         )
+        observer = getattr(controller, "zero_diagnostics", None)
+        if isinstance(observer, ZeroDiagnostics):
+            devices[-1]["zero_diagnostics"] = observer.report()
         failures = getattr(controller, "limit_verification_failures", None)
         if type(failures) is int:
             devices[-1]["limit_verification_failures"] = failures

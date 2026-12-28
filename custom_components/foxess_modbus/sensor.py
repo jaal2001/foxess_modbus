@@ -89,6 +89,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoxConfigEntry, async_ad
                 if isinstance(sensor, LifetimeEnergySensor) and sensor.entity_description.key.endswith("_total")
             ]
         )
+        controller.zero_diagnostics.counters = lifetime_sensors[-1]
         if any(isinstance(sensor, H3PVSensor) for sensor in direct):
             direct.extend(pv_diagnostics(controller))
             direct.extend(h3_limits(controller))

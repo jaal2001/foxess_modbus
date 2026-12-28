@@ -195,3 +195,44 @@ async def test_limit_read_survives_overlapping_poll(hass: HomeAssistant) -> None
             assert controller.read(46503, signed=False) == 42
     finally:
         controller.unload()
+
+
+async def test_zero_diagnostics_use_complete_polls_only(hass: HomeAssistant) -> None:
+    client = MagicMock()
+    controller = _controller(hass, client, "test")
+    try:
+        with patch.object(controller, "_create_read_ranges", return_value=[(31041, 2), (32000, 8)]):
+            client.read_registers.side_effect = [[8, 0], ConnectionException("failed"), [2, 1], [0] * 8]
+            await controller.async_request_refresh()
+            assert controller.zero_diagnostics.report()["completed_polls"] == 0
+            await controller.async_request_refresh()
+            assert client.read_registers.await_count == 4
+            client.write_registers.assert_not_called()
+            report = controller.zero_diagnostics.report()
+            assert report["completed_polls"] == 1
+            event = report["zero_blocks"]["32000-32007"]["first"]
+            assert event["before"] is None and event["after"] is None
+            assert event["during"]["state"] == "On Grid"
+    finally:
+        controller.unload()
+
+
+@pytest.mark.parametrize("method", ["snapshot", "observe"])
+async def test_diagnostics_error_keeps_successful_poll(hass: HomeAssistant, method: str) -> None:
+    client = MagicMock()
+    controller = _controller(hass, client, "test")
+    try:
+        with (
+            patch.object(controller.zero_diagnostics, method, side_effect=ValueError),
+            patch.object(
+                controller,
+                "_notify_update",
+                wraps=controller._notify_update,  # noqa: SLF001
+            ) as notify,
+        ):
+            await controller.async_request_refresh()
+            notify.assert_called_once()
+            assert controller.is_connected
+            client.write_registers.assert_not_called()
+    finally:
+        controller.unload()

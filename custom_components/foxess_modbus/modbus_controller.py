@@ -13,6 +13,7 @@ from enum import Enum
 from typing import Any
 from typing import Iterable
 from typing import Iterator
+from typing import Sequence
 
 from homeassistant.components.logbook import async_log_entry
 from homeassistant.core import HomeAssistant
@@ -30,12 +31,14 @@ from .common.entity_controller import EntityRemoteControlManager
 from .common.entity_controller import ModbusControllerEntity
 from .common.exceptions import AutoconnectFailedError
 from .common.exceptions import UnsupportedInverterError
+from .common.types import InverterModel
 from .common.types import RegisterPollType
 from .common.types import RegisterType
 from .common.unload_controller import UnloadController
 from .const import DOMAIN
 from .const import ENTITY_ID_PREFIX
 from .const import FRIENDLY_NAME
+from .const import INVERTER_BASE
 from .const import INVERTER_MODEL
 from .const import MAX_READ
 from .identity import DEVICE_KEY
@@ -46,6 +49,7 @@ from .remote_control_manager import RemoteControlManager
 from .vendor.pymodbus import ConnectionException
 from .vendor.pymodbus import ExcCodes
 from .vendor.pymodbus import ExceptionResponse
+from .zero_diagnostics import ZeroDiagnostics
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -164,6 +168,7 @@ class ModbusController(EntityController, UnloadController):
         self._refresh_lock = threading.Lock()
         self._verified_during_refresh: set[int] = set()
         self.limit_verification_failures = 0
+        self.zero_diagnostics = ZeroDiagnostics(inverter_details.get(INVERTER_BASE) == InverterModel.H3)
         self._num_failed_poll_attempts = 0
         # To start, we're neither connected nor disconnected
         self._connection_state = ConnectionState.INITIAL
@@ -442,7 +447,18 @@ class ModbusController(EntityController, UnloadController):
                     self._slave,
                     changed_addresses,
                 )
+                try:
+                    previous_counts = self.zero_diagnostics.snapshot()
+                except Exception:
+                    previous_counts = None
+                    _LOGGER.debug("Could not snapshot lifetime guards", exc_info=True)
                 self._notify_update(changed_addresses)
+                if previous_counts is not None:
+                    try:
+                        self.zero_diagnostics.observe(read_values, previous_counts, dt_util.utcnow().isoformat())
+                    except Exception:
+                        # Diagnostics must never turn a valid response into a communication failure.
+                        _LOGGER.debug("Could not record zero diagnostics", exc_info=True)
             except ConnectionException as ex:
                 exception = ex
                 _LOGGER.debug(
@@ -627,8 +643,8 @@ class ModbusController(EntityController, UnloadController):
             yield (start_address, read_size)
 
     # List of (start address, [read values starting at that address])
-    async def _read_all_registers(self) -> list[tuple[int, Iterable[int | None]]]:
-        read_values: list[tuple[int, Iterable[int | None]]] = []
+    async def _read_all_registers(self) -> list[tuple[int, Sequence[int | None]]]:
+        read_values: list[tuple[int, Sequence[int | None]]] = []
 
         read_ranges = self._create_read_ranges(
             self._max_read, is_initial_connection=self._suspended or self._connection_state != ConnectionState.CONNECTED
